@@ -15,7 +15,7 @@ import { ExpiredFoodConfirmDialog } from './ExpiredFoodConfirmDialog.tsx';
 export interface CreateFoodModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess?: (createdFood: FoodItemDTO) => void;
+  onSuccess?: (createdFood: FoodItemDTO, serverDate: string) => void;
   fetchCategoriesFn?: () => Promise<ListCategoriesResponse>;
   createFoodFn?: (input: CreateFoodInput) => Promise<CreateFoodResponse>;
 }
@@ -207,7 +207,7 @@ export function CreateFoodModal({
     try {
       const response = await createFoodFn(payload);
       resetForm();
-      onSuccess?.(response.food);
+      onSuccess?.(response.food, response.serverDate);
       onClose();
     } catch (err: unknown) {
       if (
