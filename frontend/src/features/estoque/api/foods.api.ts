@@ -26,6 +26,12 @@ export interface CreateFoodInput {
   confirmarVencido?: boolean;
 }
 
+export interface OpenFoodInput {
+  quantidade: number;
+  dataAbertura: string;
+  prazoAberturaDias: number;
+}
+
 export interface FoodItemDTO {
   id: string;
   contaId: string;
@@ -46,6 +52,12 @@ export interface FoodItemDTO {
 
 export interface CreateFoodResponse {
   food: FoodItemDTO;
+  serverDate: string;
+}
+
+export interface OpenFoodResponse {
+  openedFood: FoodItemDTO;
+  remainingClosedFood: FoodItemDTO | null;
   serverDate: string;
 }
 
@@ -110,6 +122,43 @@ export async function createFood(
 
   return {
     food: data.food,
+    serverDate: data.serverDate,
+  };
+}
+
+export async function openFood(
+  foodId: string,
+  input: OpenFoodInput,
+  fetchImpl: typeof fetch = fetch,
+): Promise<OpenFoodResponse> {
+  const response = await fetchImpl(`${API_BASE_URL}/api/foods/${foodId}/open`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify(input),
+  });
+
+  const data = (await response.json()) as {
+    openedFood?: FoodItemDTO;
+    remainingClosedFood?: FoodItemDTO | null;
+    serverDate?: string;
+    message?: string;
+    code?: string;
+  };
+
+  if (!response.ok || !data.openedFood || !data.serverDate) {
+    throw new ApiError(
+      data.message ?? 'Não foi possível registrar a abertura do alimento.',
+      response.status,
+      data.code ?? 'OPEN_FOOD_ERROR',
+    );
+  }
+
+  return {
+    openedFood: data.openedFood,
+    remainingClosedFood: data.remainingClosedFood ?? null,
     serverDate: data.serverDate,
   };
 }

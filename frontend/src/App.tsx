@@ -1,11 +1,17 @@
-import { Plus } from 'lucide-react';
+import { PackageOpen, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router-dom';
 import { AppHeader } from './components/layout/AppHeader.tsx';
 import { ProtectedRoute } from './features/auth/components/ProtectedRoute.tsx';
 import { AuthProvider } from './features/auth/context/AuthContext.tsx';
-import type { FoodItemDTO } from './features/estoque/api/foods.api.ts';
+import type {
+  FoodItemDTO,
+  ListCategoriesResponse,
+  OpenFoodInput,
+  OpenFoodResponse,
+} from './features/estoque/api/foods.api.ts';
 import { CreateFoodModal } from './features/estoque/components/CreateFoodModal.tsx';
+import { OpenFoodModal } from './features/estoque/components/OpenFoodModal.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { RegisterPage } from './pages/RegisterPage.tsx';
 
@@ -43,9 +49,48 @@ function AuthenticatedShell() {
   );
 }
 
-function FoodsEmptyPlaceholderView() {
+export interface FoodsInventoryPreviewProps {
+  initialFoods?: FoodItemDTO[];
+  initialServerDate?: string;
+  openFoodFn?: (foodId: string, input: OpenFoodInput) => Promise<OpenFoodResponse>;
+  fetchCategoriesFn?: () => Promise<ListCategoriesResponse>;
+}
+
+export function FoodsEmptyPlaceholderView({
+  initialFoods = [],
+  initialServerDate = '',
+  openFoodFn,
+  fetchCategoriesFn,
+}: FoodsInventoryPreviewProps) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [createdFoods, setCreatedFoods] = useState<FoodItemDTO[]>([]);
+  const [createdFoods, setCreatedFoods] = useState<FoodItemDTO[]>(initialFoods);
+  const [serverDate, setServerDate] = useState<string>(initialServerDate);
+  const [foodToOpen, setFoodToOpen] = useState<FoodItemDTO | null>(null);
+
+  function handleCreateSuccess(createdFood: FoodItemDTO, nextServerDate: string): void {
+    setServerDate(nextServerDate);
+    setCreatedFoods((prev) => {
+      const exists = prev.some((item) => item.id === createdFood.id);
+      if (exists) {
+        return prev.map((item) => (item.id === createdFood.id ? createdFood : item));
+      }
+      return [...prev, createdFood];
+    });
+  }
+
+  function handleOpenSuccess(result: OpenFoodResponse): void {
+    setServerDate(result.serverDate);
+    setCreatedFoods((prev) => {
+      if (!result.remainingClosedFood) {
+        return prev.map((item) => (item.id === result.openedFood.id ? result.openedFood : item));
+      }
+
+      const updated = prev.map((item) =>
+        item.id === result.remainingClosedFood?.id ? result.remainingClosedFood : item,
+      );
+      return [...updated, result.openedFood];
+    });
+  }
 
   return (
     <main className="mx-auto flex max-w-4xl flex-col items-center justify-center p-6">
@@ -68,10 +113,26 @@ function FoodsEmptyPlaceholderView() {
           {createdFoods.map((item) => (
             <li
               key={item.id}
-              className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-800"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-800"
             >
-              <span className="font-semibold">{item.nome}</span>
-              <span>Qtd: {item.quantidade}</span>
+              <div>
+                <span className="font-semibold">{item.nome}</span>
+                <span className="ml-2 text-slate-600">
+                  • Qtd: {item.quantidade} • {item.estado === 'FECHADO' ? 'Fechado' : 'Aberto'}
+                </span>
+              </div>
+
+              {item.estado === 'FECHADO' && (
+                <button
+                  type="button"
+                  onClick={() => setFoodToOpen(item)}
+                  aria-label={`Registrar abertura de ${item.nome}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                >
+                  <PackageOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Registrar Abertura</span>
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -80,7 +141,17 @@ function FoodsEmptyPlaceholderView() {
       <CreateFoodModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={(food) => setCreatedFoods((prev) => [...prev, food])}
+        onSuccess={handleCreateSuccess}
+        fetchCategoriesFn={fetchCategoriesFn}
+      />
+
+      <OpenFoodModal
+        food={foodToOpen}
+        serverDate={serverDate}
+        onClose={() => setFoodToOpen(null)}
+        onSuccess={handleOpenSuccess}
+        openFoodFn={openFoodFn}
+        fetchCategoriesFn={fetchCategoriesFn}
       />
     </main>
   );
