@@ -11,19 +11,29 @@ import {
 import { authRoutes } from './modules/auth/auth.controller.js';
 import { AuthService } from './modules/auth/auth.service.js';
 import { SESSION_COOKIE_NAME, SessionManager } from './modules/auth/session.manager.js';
+import { foodRoutes } from './modules/estoque/food.controller.js';
+import { PrismaFoodRepository, type IFoodRepository } from './modules/estoque/food.repository.js';
+import { FoodService } from './modules/estoque/food.service.js';
+import { validadeCalculatorEngine } from './modules/estoque/domain/validade-calculator.engine.js';
 import { globalErrorHandler } from './shared/http/error-handler.js';
 import { healthRoutes } from './shared/http/health.controller.js';
 
 export interface BuildAppOptions {
   env?: Partial<EnvConfig>;
   accountRepository?: IAccountRepository;
+  foodRepository?: IFoodRepository;
+  serverDateProvider?: () => string;
 }
 
 export async function buildApp(
   options?: Partial<EnvConfig> | BuildAppOptions,
 ): Promise<FastifyInstance> {
   const isOptionsObject =
-    options !== undefined && ('env' in options || 'accountRepository' in options);
+    options !== undefined &&
+    ('env' in options ||
+      'accountRepository' in options ||
+      'foodRepository' in options ||
+      'serverDateProvider' in options);
   const customEnv = isOptionsObject ? options.env : options;
   const env = { ...parseEnv(), ...customEnv };
 
@@ -56,8 +66,14 @@ export async function buildApp(
     isProduction: env.NODE_ENV === 'production',
   });
 
+  const foodRepository =
+    (isOptionsObject ? options.foodRepository : undefined) ?? new PrismaFoodRepository();
+  const serverDateProvider = isOptionsObject ? options.serverDateProvider : undefined;
+  const foodService = new FoodService(foodRepository, validadeCalculatorEngine, serverDateProvider);
+
   await app.register(healthRoutes);
   await app.register(authRoutes, { authService, sessionManager });
+  await app.register(foodRoutes, { foodService });
 
   return app;
 }
