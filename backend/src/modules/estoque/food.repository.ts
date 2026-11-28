@@ -52,12 +52,41 @@ export interface IncrementFoodLotQuantityParams {
   quantidadeIncremento: number;
 }
 
+export interface OpenEntireFoodLotParams {
+  contaId: string;
+  id: string;
+  dataAbertura: string;
+  prazoAberturaDias: number;
+  dataLimiteEfetiva: string;
+}
+
+export interface SplitAndOpenFoodLotParams {
+  contaId: string;
+  closedLotId: string;
+  novaQuantidadeFechada: number;
+  quantidadeAberta: number;
+  categoriaId: string;
+  nome: string;
+  validadeOriginal: string;
+  dataAbertura: string;
+  prazoAberturaDias: number;
+  dataLimiteEfetiva: string;
+}
+
+export interface SplitAndOpenFoodLotResult {
+  openedLot: FoodRecord;
+  remainingClosedLot: FoodRecord;
+}
+
 export interface IFoodRepository {
   listCategories(): Promise<CategoryRecord[]>;
   findCategoryById(id: string): Promise<CategoryRecord | null>;
+  findByIdAndConta(id: string, contaId: string): Promise<FoodRecord | null>;
   findMatchingActiveLot(params: FindMatchingFoodLotParams): Promise<FoodRecord | null>;
   createLot(params: CreateFoodLotParams): Promise<FoodRecord>;
   incrementLotQuantity(params: IncrementFoodLotQuantityParams): Promise<FoodRecord>;
+  openEntireLot(params: OpenEntireFoodLotParams): Promise<FoodRecord>;
+  splitAndOpenLotAtomically(params: SplitAndOpenFoodLotParams): Promise<SplitAndOpenFoodLotResult>;
 }
 
 function toPureDate(date: Date): string {
@@ -127,6 +156,24 @@ export class PrismaFoodRepository implements IFoodRepository {
         prazoPadraoDias: true,
       },
     });
+  }
+
+  public async findByIdAndConta(id: string, contaId: string): Promise<FoodRecord | null> {
+    const found = await prisma.alimento.findFirst({
+      where: {
+        id,
+        contaId,
+      },
+      include: {
+        categoria: true,
+      },
+    });
+
+    if (!found) {
+      return null;
+    }
+
+    return mapPrismaAlimentoToFoodRecord(found);
   }
 
   /**
@@ -201,5 +248,70 @@ export class PrismaFoodRepository implements IFoodRepository {
     });
 
     return mapPrismaAlimentoToFoodRecord(updated);
+  }
+
+  public async openEntireLot(params: OpenEntireFoodLotParams): Promise<FoodRecord> {
+    const updated = await prisma.alimento.update({
+      where: {
+        id: params.id,
+        contaId: params.contaId,
+      },
+      data: {
+        estado: 'ABERTO',
+        dataAbertura: fromPureDate(params.dataAbertura),
+        prazoAberturaDias: params.prazoAberturaDias,
+        dataLimiteEfetiva: fromPureDate(params.dataLimiteEfetiva),
+      },
+      include: {
+        categoria: true,
+      },
+    });
+
+    return mapPrismaAlimentoToFoodRecord(updated);
+  }
+
+  /**
+   * Executa a partição física e atômica de um lote fechado em abertura parcial
+   * dentro de `prisma.$transaction` (RN08, RN17, RNF05).
+   */
+  public async splitAndOpenLotAtomically(
+    params: SplitAndOpenFoodLotParams,
+  ): Promise<SplitAndOpenFoodLotResult> {
+    return prisma.$transaction(async (tx) => {
+      const remainingClosed = await tx.alimento.update({
+        where: {
+          id: params.closedLotId,
+          contaId: params.contaId,
+        },
+        data: {
+          quantidade: params.novaQuantidadeFechada,
+        },
+        include: {
+          categoria: true,
+        },
+      });
+
+      const opened = await tx.alimento.create({
+        data: {
+          contaId: params.contaId,
+          categoriaId: params.categoriaId,
+          nome: params.nome,
+          quantidade: params.quantidadeAberta,
+          estado: 'ABERTO',
+          validadeOriginal: fromPureDate(params.validadeOriginal),
+          dataAbertura: fromPureDate(params.dataAbertura),
+          prazoAberturaDias: params.prazoAberturaDias,
+          dataLimiteEfetiva: fromPureDate(params.dataLimiteEfetiva),
+        },
+        include: {
+          categoria: true,
+        },
+      });
+
+      return {
+        openedLot: mapPrismaAlimentoToFoodRecord(opened),
+        remainingClosedLot: mapPrismaAlimentoToFoodRecord(remainingClosed),
+      };
+    });
   }
 }
