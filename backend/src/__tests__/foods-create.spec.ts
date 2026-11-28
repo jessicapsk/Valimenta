@@ -15,6 +15,9 @@ import type {
   FoodRecord,
   IFoodRepository,
   IncrementFoodLotQuantityParams,
+  OpenEntireFoodLotParams,
+  SplitAndOpenFoodLotParams,
+  SplitAndOpenFoodLotResult,
 } from '../modules/estoque/food.repository.js';
 import { CATEGORIAS_FIXAS_CATALOGO } from '../shared/database/categories-catalog.js';
 
@@ -62,6 +65,14 @@ class InMemoryFoodRepository implements IFoodRepository {
 
   public async findCategoryById(id: string): Promise<CategoryRecord | null> {
     return this.categories.find((c) => c.id === id) ?? null;
+  }
+
+  public async findByIdAndConta(id: string, contaId: string): Promise<FoodRecord | null> {
+    const found = this.foods.get(id);
+    if (!found || found.contaId !== contaId) {
+      return null;
+    }
+    return found;
   }
 
   public async findMatchingActiveLot(
@@ -125,6 +136,47 @@ class InMemoryFoodRepository implements IFoodRepository {
     };
     this.foods.set(updated.id, updated);
     return updated;
+  }
+
+  public async openEntireLot(params: OpenEntireFoodLotParams): Promise<FoodRecord> {
+    const existing = this.foods.get(params.id);
+    if (!existing || existing.contaId !== params.contaId) {
+      throw new Error('Alimento não encontrado para abertura total.');
+    }
+    const updated: FoodRecord = {
+      ...existing,
+      estado: 'ABERTO',
+      dataAbertura: params.dataAbertura,
+      prazoAberturaDias: params.prazoAberturaDias,
+      dataLimiteEfetiva: params.dataLimiteEfetiva,
+    };
+    this.foods.set(updated.id, updated);
+    return updated;
+  }
+
+  public async splitAndOpenLotAtomically(
+    params: SplitAndOpenFoodLotParams,
+  ): Promise<SplitAndOpenFoodLotResult> {
+    const existing = this.foods.get(params.closedLotId);
+    if (!existing || existing.contaId !== params.contaId) {
+      throw new Error('Lote fechado não encontrado para divisão.');
+    }
+    const remainingClosedLot: FoodRecord = {
+      ...existing,
+      quantidade: params.novaQuantidadeFechada,
+    };
+    const openedLot: FoodRecord = {
+      ...existing,
+      id: randomUUID(),
+      quantidade: params.quantidadeAberta,
+      estado: 'ABERTO',
+      dataAbertura: params.dataAbertura,
+      prazoAberturaDias: params.prazoAberturaDias,
+      dataLimiteEfetiva: params.dataLimiteEfetiva,
+    };
+    this.foods.set(remainingClosedLot.id, remainingClosedLot);
+    this.foods.set(openedLot.id, openedLot);
+    return { openedLot, remainingClosedLot };
   }
 }
 

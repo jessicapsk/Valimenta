@@ -4,7 +4,10 @@ import { requireAuth } from '../../shared/http/middlewares/require-auth.js';
 import {
   createFoodBodySchema,
   createFoodResponseSchema,
+  foodIdParamsSchema,
   listCategoriesResponseSchema,
+  openFoodBodySchema,
+  openFoodResponseSchema,
 } from './food.schema.js';
 import type { FoodService } from './food.service.js';
 
@@ -46,6 +49,28 @@ export async function foodRoutes(app: FastifyInstance, deps: FoodControllerDeps)
     async (request, reply) => {
       const result = await foodService.createFood(request.user.contaId, request.body);
       return reply.status(201).send(result);
+    },
+  );
+
+  typedApp.post(
+    '/api/foods/:id/open',
+    {
+      preHandler: [requireAuth],
+      schema: {
+        params: foodIdParamsSchema,
+        body: openFoodBodySchema,
+        response: {
+          200: openFoodResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const result = await foodService.openFood(
+        request.user.contaId,
+        request.params.id,
+        request.body,
+      );
+      return reply.status(200).send(result);
     },
   );
 }

@@ -9,7 +9,7 @@ import {
   validadeCalculatorEngine,
 } from './domain/validade-calculator.engine.js';
 import type { FoodRecord, IFoodRepository } from './food.repository.js';
-import type { CategoryDto, CreateFoodInput, FoodItemDto } from './food.schema.js';
+import type { CategoryDto, CreateFoodInput, FoodItemDto, OpenFoodInput } from './food.schema.js';
 
 export interface ListCategoriesResult {
   categories: CategoryDto[];
@@ -18,6 +18,12 @@ export interface ListCategoriesResult {
 
 export interface CreateFoodResult {
   food: FoodItemDto;
+  serverDate: string;
+}
+
+export interface OpenFoodResult {
+  openedFood: FoodItemDto;
+  remainingClosedFood: FoodItemDto | null;
   serverDate: string;
 }
 
@@ -169,6 +175,83 @@ export class FoodService {
 
     return {
       food: this.toFoodItemDto(savedRecord, serverDate),
+      serverDate,
+    };
+  }
+
+  /**
+   * Registra a abertura total ou parcial de unidades de um lote fechado (US06):
+   * - Verifica isolamento multi-tenant (RN17);
+   * - Bloqueia alimento já aberto (RN05 — HTTP 422);
+   * - Valida saldo disponível (RI03) e data de abertura não futura (RN10, RN16);
+   * - Calcula a menor data limite efetiva (RN02, RN03);
+   * - Em abertura parcial, divide o lote atomicamente via repositório transacional (RN08, RNF05).
+   */
+  public async openFood(
+    contaId: string,
+    foodId: string,
+    input: OpenFoodInput,
+  ): Promise<OpenFoodResult> {
+    const serverDate = this.getServerDate();
+
+    const food = await this.foodRepository.findByIdAndConta(foodId, contaId);
+    if (!food || food.quantidade <= 0) {
+      throw new ResourceNotFoundError('Alimento não encontrado.', 'FOOD_NOT_FOUND');
+    }
+
+    if (food.estado === 'ABERTO') {
+      throw new BusinessRuleError('Este alimento já se encontra aberto.', 'FOOD_ALREADY_OPEN', 422);
+    }
+
+    if (input.quantidade > food.quantidade) {
+      throw new ValidationDomainError(
+        `A quantidade informada não pode ser superior à quantidade disponível (${food.quantidade} unidades).`,
+        'QUANTITY_EXCEEDS_AVAILABLE',
+      );
+    }
+
+    this.validateCalendarDateOrThrow(input.dataAbertura, 'data de abertura');
+    this.calculator.validarDataAberturaNaoFutura(input.dataAbertura, serverDate);
+
+    const novaDataLimiteEfetiva = this.calculator.calcularDataLimiteEfetiva({
+      validadeOriginal: food.validadeOriginal,
+      estado: 'ABERTO',
+      dataAbertura: input.dataAbertura,
+      prazoAberturaDias: input.prazoAberturaDias,
+    });
+
+    if (input.quantidade === food.quantidade) {
+      const openedRecord = await this.foodRepository.openEntireLot({
+        contaId,
+        id: food.id,
+        dataAbertura: input.dataAbertura,
+        prazoAberturaDias: input.prazoAberturaDias,
+        dataLimiteEfetiva: novaDataLimiteEfetiva,
+      });
+
+      return {
+        openedFood: this.toFoodItemDto(openedRecord, serverDate),
+        remainingClosedFood: null,
+        serverDate,
+      };
+    }
+
+    const { openedLot, remainingClosedLot } = await this.foodRepository.splitAndOpenLotAtomically({
+      contaId,
+      closedLotId: food.id,
+      novaQuantidadeFechada: food.quantidade - input.quantidade,
+      quantidadeAberta: input.quantidade,
+      categoriaId: food.categoriaId,
+      nome: food.nome,
+      validadeOriginal: food.validadeOriginal,
+      dataAbertura: input.dataAbertura,
+      prazoAberturaDias: input.prazoAberturaDias,
+      dataLimiteEfetiva: novaDataLimiteEfetiva,
+    });
+
+    return {
+      openedFood: this.toFoodItemDto(openedLot, serverDate),
+      remainingClosedFood: this.toFoodItemDto(remainingClosedLot, serverDate),
       serverDate,
     };
   }

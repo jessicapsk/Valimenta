@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const INVALID_QUANTITY_MESSAGE = 'A quantidade deve ser um número inteiro igual ou superior a 1.';
+const INVALID_SHELF_LIFE_MESSAGE =
+  'O prazo após abertura deve ser um número inteiro igual ou superior a 1 dia.';
 
 export const categoryDtoSchema = z.object({
   id: z.string().uuid(),
@@ -41,14 +43,37 @@ export const createFoodBodySchema = z.object({
     .nullable(),
   prazoAberturaDias: z
     .number({
-      invalid_type_error:
-        'O prazo após abertura deve ser um número inteiro igual ou superior a 1 dia.',
+      invalid_type_error: INVALID_SHELF_LIFE_MESSAGE,
     })
-    .int('O prazo após abertura deve ser um número inteiro igual ou superior a 1 dia.')
-    .min(1, 'O prazo após abertura deve ser um número inteiro igual ou superior a 1 dia.')
+    .int(INVALID_SHELF_LIFE_MESSAGE)
+    .min(1, INVALID_SHELF_LIFE_MESSAGE)
     .optional()
     .nullable(),
   confirmarVencido: z.boolean().optional().default(false),
+});
+
+export const foodIdParamsSchema = z.object({
+  id: z.string().uuid('Identificador de alimento inválido.'),
+});
+
+export const openFoodBodySchema = z.object({
+  quantidade: z
+    .number({
+      required_error: INVALID_QUANTITY_MESSAGE,
+      invalid_type_error: INVALID_QUANTITY_MESSAGE,
+    })
+    .int(INVALID_QUANTITY_MESSAGE)
+    .min(1, INVALID_QUANTITY_MESSAGE),
+  dataAbertura: z
+    .string({ required_error: 'A data de abertura é obrigatória.' })
+    .regex(ISO_DATE_REGEX, 'A data de abertura deve estar no formato YYYY-MM-DD.'),
+  prazoAberturaDias: z
+    .number({
+      required_error: INVALID_SHELF_LIFE_MESSAGE,
+      invalid_type_error: INVALID_SHELF_LIFE_MESSAGE,
+    })
+    .int(INVALID_SHELF_LIFE_MESSAGE)
+    .min(1, INVALID_SHELF_LIFE_MESSAGE),
 });
 
 export const foodItemDtoSchema = z.object({
@@ -74,6 +99,13 @@ export const createFoodResponseSchema = z.object({
   serverDate: z.string().regex(ISO_DATE_REGEX),
 });
 
+export const openFoodResponseSchema = z.object({
+  openedFood: foodItemDtoSchema,
+  remainingClosedFood: foodItemDtoSchema.nullable(),
+  serverDate: z.string().regex(ISO_DATE_REGEX),
+});
+
 export type CategoryDto = z.infer<typeof categoryDtoSchema>;
 export type CreateFoodInput = z.infer<typeof createFoodBodySchema>;
+export type OpenFoodInput = z.infer<typeof openFoodBodySchema>;
 export type FoodItemDto = z.infer<typeof foodItemDtoSchema>;
