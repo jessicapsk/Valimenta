@@ -46,8 +46,14 @@ export interface FoodItemDTO {
   situacao: SituacaoValidade;
   diasRestantes: number;
   emAlerta: boolean;
+  possuiMovimentacoes?: boolean;
   criadoEm: string;
   atualizadoEm: string;
+}
+
+export interface ListFoodsResponse {
+  foods: FoodItemDTO[];
+  serverDate: string;
 }
 
 export interface CreateFoodResponse {
@@ -90,6 +96,30 @@ export async function fetchCategories(
     categories: data.categories,
     serverDate: data.serverDate,
   };
+}
+
+export async function fetchFoods(fetchImpl: typeof fetch = fetch): Promise<ListFoodsResponse> {
+  const response = await fetchImpl(`${API_BASE_URL}/api/foods`, {
+    method: 'GET',
+    credentials: 'include',
+  });
+
+  const data = (await response.json()) as {
+    foods?: FoodItemDTO[];
+    serverDate?: string;
+    message?: string;
+    code?: string;
+  };
+
+  if (!response.ok || !data.foods || !data.serverDate) {
+    throw new ApiError(
+      data.message ?? 'Não foi possível carregar os alimentos.',
+      response.status,
+      data.code ?? 'LIST_FOODS_ERROR',
+    );
+  }
+
+  return { foods: data.foods, serverDate: data.serverDate };
 }
 
 export async function createFood(
