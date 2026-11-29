@@ -1,9 +1,14 @@
-import { PackageOpen, Plus } from 'lucide-react';
+import { ArrowDownCircle, PackageOpen, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router-dom';
 import { AppHeader } from './components/layout/AppHeader.tsx';
 import { ProtectedRoute } from './features/auth/components/ProtectedRoute.tsx';
 import { AuthProvider } from './features/auth/context/AuthContext.tsx';
+import type {
+  RegisterMovementInput,
+  RegisterMovementResponse,
+} from './features/baixas/api/movements.api.ts';
+import { RegisterMovementModal } from './features/baixas/components/RegisterMovementModal.tsx';
 import type {
   FoodItemDTO,
   ListCategoriesResponse,
@@ -54,6 +59,10 @@ export interface FoodsInventoryPreviewProps {
   initialServerDate?: string;
   openFoodFn?: (foodId: string, input: OpenFoodInput) => Promise<OpenFoodResponse>;
   fetchCategoriesFn?: () => Promise<ListCategoriesResponse>;
+  registerMovementFn?: (
+    foodId: string,
+    input: RegisterMovementInput,
+  ) => Promise<RegisterMovementResponse>;
 }
 
 export function FoodsEmptyPlaceholderView({
@@ -61,11 +70,13 @@ export function FoodsEmptyPlaceholderView({
   initialServerDate = '',
   openFoodFn,
   fetchCategoriesFn,
+  registerMovementFn,
 }: FoodsInventoryPreviewProps) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createdFoods, setCreatedFoods] = useState<FoodItemDTO[]>(initialFoods);
   const [serverDate, setServerDate] = useState<string>(initialServerDate);
   const [foodToOpen, setFoodToOpen] = useState<FoodItemDTO | null>(null);
+  const [foodToMove, setFoodToMove] = useState<FoodItemDTO | null>(null);
 
   function handleCreateSuccess(createdFood: FoodItemDTO, nextServerDate: string): void {
     setServerDate(nextServerDate);
@@ -89,6 +100,17 @@ export function FoodsEmptyPlaceholderView({
         item.id === result.remainingClosedFood?.id ? result.remainingClosedFood : item,
       );
       return [...updated, result.openedFood];
+    });
+  }
+
+  function handleMovementSuccess(result: RegisterMovementResponse): void {
+    setServerDate(result.serverDate);
+    setCreatedFoods((prev) => {
+      // Cenário 4 da US14 / RN20: Baixa total remove imediatamente o item da lista de alimentos ativos
+      if (result.isDepleted || result.updatedFood.quantidade <= 0) {
+        return prev.filter((item) => item.id !== result.updatedFood.id);
+      }
+      return prev.map((item) => (item.id === result.updatedFood.id ? result.updatedFood : item));
     });
   }
 
@@ -122,17 +144,29 @@ export function FoodsEmptyPlaceholderView({
                 </span>
               </div>
 
-              {item.estado === 'FECHADO' && (
+              <div className="flex flex-wrap items-center gap-2">
+                {item.estado === 'FECHADO' && (
+                  <button
+                    type="button"
+                    onClick={() => setFoodToOpen(item)}
+                    aria-label={`Registrar abertura de ${item.nome}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  >
+                    <PackageOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Registrar Abertura</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => setFoodToOpen(item)}
-                  aria-label={`Registrar abertura de ${item.nome}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  onClick={() => setFoodToMove(item)}
+                  aria-label={`Registrar baixa de ${item.nome}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500"
                 >
-                  <PackageOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Registrar Abertura</span>
+                  <ArrowDownCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Registrar Baixa</span>
                 </button>
-              )}
+              </div>
             </li>
           ))}
         </ul>
@@ -152,6 +186,13 @@ export function FoodsEmptyPlaceholderView({
         onSuccess={handleOpenSuccess}
         openFoodFn={openFoodFn}
         fetchCategoriesFn={fetchCategoriesFn}
+      />
+
+      <RegisterMovementModal
+        food={foodToMove}
+        onClose={() => setFoodToMove(null)}
+        onSuccess={handleMovementSuccess}
+        registerMovementFn={registerMovementFn}
       />
     </main>
   );
