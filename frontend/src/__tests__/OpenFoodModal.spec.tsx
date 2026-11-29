@@ -90,6 +90,7 @@ describe('OpenFoodModal & Listagem — US06 Registrar Abertura (Issue #35)', () 
       <FoodsEmptyPlaceholderView
         initialFoods={[CLOSED_SAUCE_LOT]}
         initialServerDate=""
+        initialCategories={[CLOSED_SAUCE_LOT.categoria]}
         openFoodFn={openFoodMock}
         fetchCategoriesFn={fetchCategoriesFallbackMock}
       />,

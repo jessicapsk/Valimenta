@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../features/auth/api/auth.api.ts';
 import {
   fetchFoods,
+  type CategoryDTO,
   type EstadoAlimento,
   type FoodItemDTO,
   type SituacaoValidade,
@@ -16,6 +17,38 @@ afterEach(() => {
 
 const SERVER_DATE = '2026-10-08';
 
+const CATEGORIAS_FIXAS: CategoryDTO[] = [
+  { id: '00000000-0000-4000-8000-000000000001', nome: 'Carne', prazoPadraoDias: 2 },
+  { id: '00000000-0000-4000-8000-000000000002', nome: 'Hortifruti', prazoPadraoDias: 3 },
+  {
+    id: '00000000-0000-4000-8000-000000000003',
+    nome: 'Enlatados e Conservas',
+    prazoPadraoDias: 3,
+  },
+  { id: '00000000-0000-4000-8000-000000000004', nome: 'Bebidas', prazoPadraoDias: 5 },
+  { id: '00000000-0000-4000-8000-000000000005', nome: 'Padaria', prazoPadraoDias: 5 },
+  { id: '00000000-0000-4000-8000-000000000006', nome: 'Laticínios', prazoPadraoDias: 7 },
+  { id: '00000000-0000-4000-8000-000000000007', nome: 'Outros', prazoPadraoDias: 7 },
+  { id: '00000000-0000-4000-8000-000000000008', nome: 'Congelados', prazoPadraoDias: 30 },
+  {
+    id: '00000000-0000-4000-8000-000000000009',
+    nome: 'Grãos e Cereais',
+    prazoPadraoDias: 60,
+  },
+];
+
+function getCategoriaAt(index: number): CategoryDTO {
+  const categoria = CATEGORIAS_FIXAS[index];
+  if (!categoria) {
+    throw new Error(`Categoria de índice ${index} não encontrada.`);
+  }
+  return categoria;
+}
+
+const CATEGORIA_LATICINIOS = getCategoriaAt(5);
+const CATEGORIA_CONGELADOS = getCategoriaAt(7);
+const CATEGORIA_GRAOS = getCategoriaAt(8);
+
 let foodIdCounter = 0;
 
 function buildFood(
@@ -24,16 +57,13 @@ function buildFood(
   dataLimiteEfetiva: string,
   diasRestantes: number,
   estado: EstadoAlimento = 'FECHADO',
+  categoria: CategoryDTO = CATEGORIA_LATICINIOS,
 ): FoodItemDTO {
   return {
     id: `00000000-0000-4000-8000-${(foodIdCounter += 1).toString().padStart(12, '0')}`,
     contaId: '11111111-1111-4111-8111-111111111111',
     nome,
-    categoria: {
-      id: '00000000-0000-4000-8000-000000000001',
-      nome: 'Laticínios',
-      prazoPadraoDias: 7,
-    },
+    categoria,
     quantidade: 1,
     estado,
     validadeOriginal: dataLimiteEfetiva,
@@ -60,7 +90,9 @@ describe('FoodsDashboardPage, FoodCard & ValidityStatusBadge — US10 (Issue #39
       serverDate: SERVER_DATE,
     }));
 
-    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
 
     await waitFor(() => {
       expect(screen.getAllByRole('listitem')).toHaveLength(3);
@@ -98,7 +130,9 @@ describe('FoodsDashboardPage, FoodCard & ValidityStatusBadge — US10 (Issue #39
       serverDate: SERVER_DATE,
     }));
 
-    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Iogurte')).toBeDefined();
@@ -109,7 +143,9 @@ describe('FoodsDashboardPage, FoodCard & ValidityStatusBadge — US10 (Issue #39
   it('Cenário 3 (US10): deve exibir estado vazio amigável (não é alerta de erro) com CTA de cadastro', async () => {
     const fetchFoodsMock = vi.fn(async () => ({ foods: [], serverDate: SERVER_DATE }));
 
-    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Nenhum alimento cadastrado no momento.')).toBeDefined();
@@ -123,7 +159,9 @@ describe('FoodsDashboardPage, FoodCard & ValidityStatusBadge — US10 (Issue #39
       throw new ApiError('Falha ao carregar.', 500, 'INTERNAL_SERVER_ERROR');
     });
 
-    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toContain('Falha ao carregar.');
@@ -191,6 +229,28 @@ describe('FoodsDashboardPage, FoodCard & ValidityStatusBadge — US10 (Issue #39
       { method: 'GET', credentials: 'include' },
     );
   });
+
+  it('Cliente HTTP fetchFoods: deve enviar categoriaId cumulativamente com estado e search', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ foods: [], serverDate: SERVER_DATE }),
+    }));
+
+    await fetchFoods(
+      {
+        estado: 'ABERTO',
+        categoriaId: CATEGORIA_LATICINIOS.id,
+        search: 'LEITE',
+      },
+      fetchMock as unknown as typeof fetch,
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `http://localhost:3333/api/foods?estado=ABERTO&categoriaId=${CATEGORIA_LATICINIOS.id}&search=LEITE`,
+      { method: 'GET', credentials: 'include' },
+    );
+  });
 });
 
 describe('Seletor de filtro por estado — US11 (Issue #41)', () => {
@@ -221,7 +281,9 @@ describe('Seletor de filtro por estado — US11 (Issue #41)', () => {
 
   it('Cenário 1 (US11 / RN05): deve filtrar ABERTO, atualizar aria-pressed e manter a ordenação do servidor', async () => {
     const fetchFoodsMock = buildFetchFoodsMock();
-    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
 
     await waitFor(() => {
       expect(screen.getAllByRole('listitem')).toHaveLength(2);
@@ -231,7 +293,11 @@ describe('Seletor de filtro por estado — US11 (Issue #41)', () => {
     fireEvent.click(openedButton);
 
     await waitFor(() => {
-      expect(fetchFoodsMock).toHaveBeenLastCalledWith({ estado: 'ABERTO', search: '' });
+      expect(fetchFoodsMock).toHaveBeenLastCalledWith({
+        estado: 'ABERTO',
+        categoriaId: '',
+        search: '',
+      });
       expect(screen.getAllByRole('listitem')).toHaveLength(1);
     });
     expect(getFoodNames()).toEqual(['Iogurte Aberto']);
@@ -246,7 +312,9 @@ describe('Seletor de filtro por estado — US11 (Issue #41)', () => {
 
   it('Cenário 2 (US11 / RN05): deve filtrar FECHADO preservando a ordenação por validade', async () => {
     const fetchFoodsMock = buildFetchFoodsMock();
-    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
 
     await waitFor(() => {
       expect(screen.getAllByRole('listitem')).toHaveLength(2);
@@ -255,14 +323,20 @@ describe('Seletor de filtro por estado — US11 (Issue #41)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fechado' }));
 
     await waitFor(() => {
-      expect(fetchFoodsMock).toHaveBeenLastCalledWith({ estado: 'FECHADO', search: '' });
+      expect(fetchFoodsMock).toHaveBeenLastCalledWith({
+        estado: 'FECHADO',
+        categoriaId: '',
+        search: '',
+      });
       expect(getFoodNames()).toEqual(['Arroz Fechado']);
     });
   });
 
   it('Cenário 3 (US11): deve restaurar o conjunto completo ao selecionar Todos', async () => {
     const fetchFoodsMock = buildFetchFoodsMock();
-    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
 
     await waitFor(() => {
       expect(screen.getAllByRole('listitem')).toHaveLength(2);
@@ -270,12 +344,20 @@ describe('Seletor de filtro por estado — US11 (Issue #41)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Aberto' }));
     await waitFor(() => {
-      expect(fetchFoodsMock).toHaveBeenLastCalledWith({ estado: 'ABERTO', search: '' });
+      expect(fetchFoodsMock).toHaveBeenLastCalledWith({
+        estado: 'ABERTO',
+        categoriaId: '',
+        search: '',
+      });
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
     await waitFor(() => {
-      expect(fetchFoodsMock).toHaveBeenLastCalledWith({ estado: 'TODOS', search: '' });
+      expect(fetchFoodsMock).toHaveBeenLastCalledWith({
+        estado: 'TODOS',
+        categoriaId: '',
+        search: '',
+      });
       expect(getFoodNames()).toEqual(['Arroz Fechado', 'Iogurte Aberto']);
     });
     expect(screen.getByRole('button', { name: 'Todos' }).getAttribute('aria-pressed')).toBe('true');
@@ -286,7 +368,9 @@ describe('Seletor de filtro por estado — US11 (Issue #41)', () => {
       foods: filters.estado === 'ABERTO' ? [] : [closedFood],
       serverDate: SERVER_DATE,
     }));
-    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
 
     await waitFor(() => {
       expect(screen.getAllByRole('listitem')).toHaveLength(1);
@@ -336,6 +420,7 @@ describe('Pesquisa por nome — US12 (Issue #43)', () => {
       <FoodsDashboardPage
         initialFoods={[leiteIntegral, leiteDesnatado, queijoMinas]}
         initialServerDate={SERVER_DATE}
+        initialCategories={CATEGORIAS_FIXAS}
       />,
     );
 
@@ -368,6 +453,7 @@ describe('Pesquisa por nome — US12 (Issue #43)', () => {
       <FoodsDashboardPage
         initialFoods={[leiteAberto, leiteFechado, queijoAberto]}
         initialServerDate={SERVER_DATE}
+        initialCategories={CATEGORIAS_FIXAS}
       />,
     );
 
@@ -391,6 +477,7 @@ describe('Pesquisa por nome — US12 (Issue #43)', () => {
       <FoodsDashboardPage
         initialFoods={[leiteDesnatado, queijoMinas]}
         initialServerDate={SERVER_DATE}
+        initialCategories={CATEGORIAS_FIXAS}
       />,
     );
 
@@ -416,6 +503,7 @@ describe('Pesquisa por nome — US12 (Issue #43)', () => {
       <FoodsDashboardPage
         initialFoods={[leiteAberto, leiteFechado, queijoAberto]}
         initialServerDate={SERVER_DATE}
+        initialCategories={CATEGORIAS_FIXAS}
       />,
     );
 
@@ -440,5 +528,212 @@ describe('Pesquisa por nome — US12 (Issue #43)', () => {
       'true',
     );
     expect(screen.queryByRole('button', { name: 'Limpar pesquisa' })).toBeNull();
+  });
+});
+
+describe('Seletor de categoria — US13 (Issue #45)', () => {
+  const leiteFechado = buildFood(
+    'Leite Fechado',
+    'NORMAL',
+    '2026-10-09',
+    1,
+    'FECHADO',
+    CATEGORIA_LATICINIOS,
+  );
+  const queijoMinas = buildFood(
+    'Queijo Minas',
+    'NORMAL',
+    '2026-10-10',
+    2,
+    'FECHADO',
+    CATEGORIA_LATICINIOS,
+  );
+  const leiteAberto = buildFood(
+    'Leite Aberto',
+    'NORMAL',
+    '2026-10-11',
+    3,
+    'ABERTO',
+    CATEGORIA_LATICINIOS,
+  );
+  const leiteDesnatado = buildFood(
+    'Leite Desnatado',
+    'NORMAL',
+    '2026-10-12',
+    4,
+    'FECHADO',
+    CATEGORIA_LATICINIOS,
+  );
+  const arrozIntegral = buildFood(
+    'Arroz Integral',
+    'NORMAL',
+    '2026-10-13',
+    5,
+    'FECHADO',
+    CATEGORIA_GRAOS,
+  );
+  const arrozAberto = buildFood(
+    'Arroz Aberto',
+    'NORMAL',
+    '2026-10-14',
+    6,
+    'ABERTO',
+    CATEGORIA_GRAOS,
+  );
+
+  const ALL_FOODS = [
+    leiteFechado,
+    queijoMinas,
+    leiteAberto,
+    leiteDesnatado,
+    arrozIntegral,
+    arrozAberto,
+  ];
+
+  function buildFetchFoodsMock(): ReturnType<typeof vi.fn> {
+    return vi.fn(async (filters: FoodFilters) => ({
+      foods: ALL_FOODS.filter(
+        (food) =>
+          (!filters.categoriaId || food.categoria.id === filters.categoriaId) &&
+          (filters.estado === 'TODOS' || food.estado === filters.estado) &&
+          (!filters.search ||
+            food.nome.toLowerCase().includes(filters.search.trim().toLowerCase())),
+      ),
+      serverDate: SERVER_DATE,
+    }));
+  }
+
+  function getFoodNames(): string[] {
+    return screen
+      .getAllByRole('listitem')
+      .map(
+        (item) =>
+          within(item).getByText(
+            /^(Leite Fechado|Queijo Minas|Leite Aberto|Leite Desnatado|Arroz Integral|Arroz Aberto)$/,
+          ).textContent ?? '',
+      );
+  }
+
+  function selectCategoria(categoriaId: string): void {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filtrar por categoria' }), {
+      target: { value: categoriaId },
+    });
+  }
+
+  it('Cenário 1 (US13 / RN13 / RN11): deve listar apenas a categoria selecionada mantendo a ordenação', async () => {
+    const fetchFoodsMock = buildFetchFoodsMock();
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
+
+    const options = screen.getAllByRole('option');
+    expect(options).toHaveLength(10);
+    expect(options[0]?.textContent).toBe('Todas as categorias');
+    expect(options.map((option) => option.textContent)).toContain('Congelados');
+
+    await waitFor(() => {
+      expect(getFoodNames()).toHaveLength(6);
+    });
+
+    selectCategoria(CATEGORIA_LATICINIOS.id);
+
+    await waitFor(() => {
+      expect(fetchFoodsMock).toHaveBeenLastCalledWith({
+        estado: 'TODOS',
+        categoriaId: CATEGORIA_LATICINIOS.id,
+        search: '',
+      });
+      expect(getFoodNames()).toEqual([
+        'Leite Fechado',
+        'Queijo Minas',
+        'Leite Aberto',
+        'Leite Desnatado',
+      ]);
+    });
+  });
+
+  it('Cenário 2 (US13): deve restaurar todas as categorias ao selecionar a opção padrão', async () => {
+    const fetchFoodsMock = buildFetchFoodsMock();
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
+
+    await waitFor(() => {
+      expect(getFoodNames()).toHaveLength(6);
+    });
+
+    selectCategoria(CATEGORIA_LATICINIOS.id);
+    await waitFor(() => {
+      expect(getFoodNames()).toHaveLength(4);
+    });
+
+    selectCategoria('');
+
+    await waitFor(() => {
+      expect(fetchFoodsMock).toHaveBeenLastCalledWith({
+        estado: 'TODOS',
+        categoriaId: '',
+        search: '',
+      });
+      expect(getFoodNames()).toEqual([
+        'Leite Fechado',
+        'Queijo Minas',
+        'Leite Aberto',
+        'Leite Desnatado',
+        'Arroz Integral',
+        'Arroz Aberto',
+      ]);
+    });
+  });
+
+  it('Cenário 3 (US13 / US11 / US12): deve combinar categoria, estado e busca cumulativamente', async () => {
+    const fetchFoodsMock = buildFetchFoodsMock();
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
+
+    await waitFor(() => {
+      expect(getFoodNames()).toHaveLength(6);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aberto' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Pesquisar alimento por nome' }), {
+      target: { value: 'lei' },
+    });
+    selectCategoria(CATEGORIA_LATICINIOS.id);
+
+    await waitFor(
+      () => {
+        expect(fetchFoodsMock).toHaveBeenLastCalledWith({
+          estado: 'ABERTO',
+          categoriaId: CATEGORIA_LATICINIOS.id,
+          search: 'lei',
+        });
+        expect(getFoodNames()).toEqual(['Leite Aberto']);
+      },
+      { timeout: 1000 },
+    );
+  });
+
+  it('Cenário 4 (US13): deve exibir mensagem neutra quando a categoria não possui itens ativos', async () => {
+    const fetchFoodsMock = buildFetchFoodsMock();
+    render(
+      <FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} initialCategories={CATEGORIAS_FIXAS} />,
+    );
+
+    await waitFor(() => {
+      expect(getFoodNames()).toHaveLength(6);
+    });
+
+    selectCategoria(CATEGORIA_CONGELADOS.id);
+
+    await waitFor(() => {
+      expect(screen.getByText('Nenhum alimento cadastrado nesta categoria.')).toBeDefined();
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Nenhum alimento cadastrado no momento.')).toBeNull();
+    expect(
+      screen.queryByText('Cadastre o primeiro alimento para acompanhar a validade.'),
+    ).toBeNull();
   });
 });

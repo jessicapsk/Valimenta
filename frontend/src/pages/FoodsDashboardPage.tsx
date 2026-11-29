@@ -7,7 +7,9 @@ import type {
 } from '../features/baixas/api/movements.api.ts';
 import { RegisterMovementModal } from '../features/baixas/components/RegisterMovementModal.tsx';
 import {
+  fetchCategories,
   fetchFoods,
+  type CategoryDTO,
   type EstadoFiltro,
   type FoodItemDTO,
   type ListCategoriesResponse,
@@ -22,11 +24,13 @@ import { OpenFoodModal } from '../features/estoque/components/OpenFoodModal.tsx'
 
 export interface FoodFilters {
   estado: EstadoFiltro;
+  categoriaId: string;
   search: string;
 }
 
 export interface FoodsDashboardPageProps {
   initialFoods?: FoodItemDTO[];
+  initialCategories?: CategoryDTO[];
   initialServerDate?: string;
   fetchFoodsFn?: (filters: FoodFilters) => Promise<ListFoodsResponse>;
   openFoodFn?: (foodId: string, input: OpenFoodInput) => Promise<OpenFoodResponse>;
@@ -37,9 +41,12 @@ export interface FoodsDashboardPageProps {
   ) => Promise<RegisterMovementResponse>;
 }
 
-function getEmptyMessage({ estado, search }: FoodFilters): string {
+function getEmptyMessage({ estado, categoriaId, search }: FoodFilters): string {
   if (search.trim()) {
     return 'Nenhum alimento encontrado para o termo pesquisado.';
+  }
+  if (categoriaId) {
+    return 'Nenhum alimento cadastrado nesta categoria.';
   }
   if (estado === 'ABERTO') {
     return 'Não há alimentos abertos no momento.';
@@ -51,32 +58,40 @@ function getEmptyMessage({ estado, search }: FoodFilters): string {
 }
 
 /**
- * Painel principal (US10/US11/US12): exibe os alimentos ativos na ordem entregue
- * pelo servidor (RN11), com filtro de estado (RN05), busca textual normalizada
- * (RN06), badges acessíveis (RN04, RN12, RNF03) e estados vazios contextuais.
+ * Painel principal (US10/US11/US12/US13): exibe os alimentos ativos na ordem
+ * entregue pelo servidor (RN11), com filtros de estado (RN05), categoria (RN13)
+ * e busca textual normalizada (RN06), badges acessíveis (RN04, RN12, RNF03)
+ * e estados vazios contextuais.
  */
 export function FoodsDashboardPage({
   initialFoods,
+  initialCategories,
   initialServerDate = '',
   fetchFoodsFn = fetchFoods,
   openFoodFn,
-  fetchCategoriesFn,
+  fetchCategoriesFn = fetchCategories,
   registerMovementFn,
 }: FoodsDashboardPageProps) {
   const [foods, setFoods] = useState<FoodItemDTO[]>(initialFoods ?? []);
+  const [categories, setCategories] = useState<CategoryDTO[]>(initialCategories ?? []);
   const [serverDate, setServerDate] = useState<string>(initialServerDate);
-  const [filters, setFilters] = useState<FoodFilters>({ estado: 'TODOS', search: '' });
+  const [filters, setFilters] = useState<FoodFilters>({
+    estado: 'TODOS',
+    categoriaId: '',
+    search: '',
+  });
   const [isLoading, setIsLoading] = useState<boolean>(initialFoods === undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [foodToOpen, setFoodToOpen] = useState<FoodItemDTO | null>(null);
   const [foodToMove, setFoodToMove] = useState<FoodItemDTO | null>(null);
 
-  const { estado, search } = filters;
+  const { estado, categoriaId, search } = filters;
   const normalizedSearch = search.trim().toLowerCase();
   const visibleFoods = foods.filter(
     (food) =>
       (estado === 'TODOS' || food.estado === estado) &&
+      (!categoriaId || food.categoria.id === categoriaId) &&
       (!normalizedSearch || food.nome.toLowerCase().includes(normalizedSearch)),
   );
 
@@ -115,10 +130,37 @@ export function FoodsDashboardPage({
     return () => {
       isMounted = false;
     };
-  }, [initialFoods, fetchFoodsFn, filters.estado, filters.search]);
+  }, [initialFoods, fetchFoodsFn, filters.estado, filters.categoriaId, filters.search]);
+
+  useEffect(() => {
+    if (initialCategories !== undefined) {
+      return;
+    }
+
+    let isMounted = true;
+    fetchCategoriesFn()
+      .then((res) => {
+        if (isMounted) {
+          setCategories(res.categories);
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setCategories([]);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [initialCategories, fetchCategoriesFn]);
 
   const handleEstadoChange = useCallback((nextEstado: EstadoFiltro) => {
     setFilters((prev) => ({ ...prev, estado: nextEstado }));
+  }, []);
+
+  const handleCategoriaChange = useCallback((nextCategoriaId: string) => {
+    setFilters((prev) => ({ ...prev, categoriaId: nextCategoriaId }));
   }, []);
 
   const handleSearchChange = useCallback((nextSearch: string) => {
@@ -176,8 +218,11 @@ export function FoodsDashboardPage({
 
       <FoodFiltersBar
         estado={estado}
+        categoriaId={categoriaId}
+        categorias={categories}
         search={search}
         onEstadoChange={handleEstadoChange}
+        onCategoriaChange={handleCategoriaChange}
         onSearchChange={handleSearchChange}
       />
 
@@ -201,7 +246,7 @@ export function FoodsDashboardPage({
           className="mt-6 w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center"
         >
           <p className="text-sm text-slate-700">{getEmptyMessage(filters)}</p>
-          {estado === 'TODOS' && !normalizedSearch && (
+          {estado === 'TODOS' && !categoriaId && !normalizedSearch && (
             <p className="mt-1 text-xs text-slate-500">
               Cadastre o primeiro alimento para acompanhar a validade.
             </p>

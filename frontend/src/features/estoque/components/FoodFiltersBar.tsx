@@ -1,10 +1,13 @@
-import type { EstadoFiltro } from '../api/foods.api.ts';
+import type { CategoryDTO, EstadoFiltro } from '../api/foods.api.ts';
 import { FoodSearchInput } from './FoodSearchInput.tsx';
 
 export interface FoodFiltersBarProps {
   estado: EstadoFiltro;
+  categoriaId: string;
+  categorias: CategoryDTO[];
   search: string;
   onEstadoChange: (estado: EstadoFiltro) => void;
+  onCategoriaChange: (categoriaId: string) => void;
   onSearchChange: (search: string) => void;
 }
 
@@ -16,8 +19,11 @@ const ESTADO_OPTIONS: Array<{ value: EstadoFiltro; label: string }> = [
 
 export function FoodFiltersBar({
   estado,
+  categoriaId,
+  categorias,
   search,
   onEstadoChange,
+  onCategoriaChange,
   onSearchChange,
 }: FoodFiltersBarProps) {
   return (
@@ -46,6 +52,19 @@ export function FoodFiltersBar({
           );
         })}
       </div>
+      <select
+        aria-label="Filtrar por categoria"
+        value={categoriaId}
+        onChange={(event) => onCategoriaChange(event.target.value)}
+        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2"
+      >
+        <option value="">Todas as categorias</option>
+        {categorias.map((categoria) => (
+          <option key={categoria.id} value={categoria.id}>
+            {categoria.nome}
+          </option>
+        ))}
+      </select>
       <FoodSearchInput value={search} onSearchChange={onSearchChange} />
     </div>
   );
