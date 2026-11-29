@@ -18,6 +18,7 @@ export const listCategoriesResponseSchema = z.object({
 
 export const listFoodsQuerySchema = z.object({
   estado: z.enum(['TODOS', 'ABERTO', 'FECHADO']).optional().default('TODOS'),
+  categoriaId: z.string().uuid('A categoria informada é inválida.').optional(),
   search: z.string().trim().optional(),
 });
 

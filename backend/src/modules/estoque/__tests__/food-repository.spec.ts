@@ -85,6 +85,19 @@ describe('PrismaFoodRepository.listActiveByConta — filtros cumulativos (Issues
     });
   });
 
+  it('deve incluir AND categoriaId na query mantendo contaId e saldo ativo (RN13, RN17)', async () => {
+    await repository.listActiveByConta(CONTA_ID, { categoriaId: CATEGORIA_ID });
+
+    expect(findManyMock).toHaveBeenCalledWith({
+      where: {
+        contaId: CONTA_ID,
+        quantidade: { gte: 1 },
+        categoriaId: CATEGORIA_ID,
+      },
+      ...EXPECTED_SELECT,
+    });
+  });
+
   it('deve combinar busca textual, estado e categoria em AND lógico com isolamento por conta (RN06, RN13, RN17)', async () => {
     await repository.listActiveByConta(CONTA_ID, {
       estado: 'ABERTO',
