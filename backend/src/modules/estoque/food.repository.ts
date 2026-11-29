@@ -68,6 +68,19 @@ export interface UpdateOpeningDateParams {
   dataLimiteEfetiva: string;
 }
 
+export interface UpdateFoodParams {
+  contaId: string;
+  id: string;
+  nome: string;
+  categoriaId: string;
+  quantidade: number;
+  estado: EstadoAlimento;
+  validadeOriginal: string;
+  dataAbertura: string | null;
+  prazoAberturaDias: number | null;
+  dataLimiteEfetiva: string;
+}
+
 export interface SplitAndOpenFoodLotParams {
   contaId: string;
   closedLotId: string;
@@ -102,6 +115,7 @@ export interface IFoodRepository {
   incrementLotQuantity(params: IncrementFoodLotQuantityParams): Promise<FoodRecord>;
   openEntireLot(params: OpenEntireFoodLotParams): Promise<FoodRecord>;
   updateOpeningDate(params: UpdateOpeningDateParams): Promise<FoodRecord>;
+  updateFood(params: UpdateFoodParams): Promise<FoodRecord>;
   splitAndOpenLotAtomically(params: SplitAndOpenFoodLotParams): Promise<SplitAndOpenFoodLotResult>;
 }
 
@@ -343,6 +357,35 @@ export class PrismaFoodRepository implements IFoodRepository {
       },
       data: {
         dataAbertura: fromPureDate(params.dataAbertura),
+        dataLimiteEfetiva: fromPureDate(params.dataLimiteEfetiva),
+      },
+      include: {
+        categoria: true,
+        _count: {
+          select: {
+            movimentacoes: true,
+          },
+        },
+      },
+    });
+
+    return mapPrismaAlimentoToFoodRecord(updated);
+  }
+
+  public async updateFood(params: UpdateFoodParams): Promise<FoodRecord> {
+    const updated = await prisma.alimento.update({
+      where: {
+        id: params.id,
+        contaId: params.contaId,
+      },
+      data: {
+        nome: params.nome,
+        categoriaId: params.categoriaId,
+        quantidade: params.quantidade,
+        estado: params.estado,
+        validadeOriginal: fromPureDate(params.validadeOriginal),
+        dataAbertura: params.dataAbertura ? fromPureDate(params.dataAbertura) : null,
+        prazoAberturaDias: params.prazoAberturaDias,
         dataLimiteEfetiva: fromPureDate(params.dataLimiteEfetiva),
       },
       include: {

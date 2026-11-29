@@ -16,6 +16,7 @@ import type {
   EstadoFiltro,
   FoodItemDto,
   OpenFoodInput,
+  UpdateFoodInput,
 } from './food.schema.js';
 
 export interface ListCategoriesResult {
@@ -46,6 +47,11 @@ export interface OpenFoodResult {
 }
 
 export interface CorrectOpeningDateResult {
+  food: FoodItemDto;
+  serverDate: string;
+}
+
+export interface UpdateFoodResult {
   food: FoodItemDto;
   serverDate: string;
 }
@@ -347,6 +353,92 @@ export class FoodService {
       contaId,
       id: food.id,
       dataAbertura: input.dataAbertura,
+      dataLimiteEfetiva,
+    });
+
+    return {
+      food: this.toFoodItemDto(updatedFood, serverDate),
+      serverDate,
+    };
+  }
+
+  public async updateFood(
+    contaId: string,
+    foodId: string,
+    input: UpdateFoodInput,
+  ): Promise<UpdateFoodResult> {
+    const serverDate = this.getServerDate();
+    const currentFood = await this.foodRepository.findByIdAndConta(foodId, contaId);
+
+    if (!currentFood || currentFood.quantidade <= 0) {
+      throw new ResourceNotFoundError('Alimento não encontrado.', 'FOOD_NOT_FOUND');
+    }
+
+    if (currentFood.estado === 'ABERTO' && input.estado === 'FECHADO') {
+      throw new BusinessRuleError(
+        'Um alimento aberto não pode retornar ao estado fechado.',
+        'CANNOT_REVERT_TO_CLOSED',
+        422,
+      );
+    }
+
+    if (input.quantidade !== currentFood.quantidade && currentFood.possuiMovimentacoes) {
+      throw new BusinessRuleError(
+        'A quantidade não pode ser alterada diretamente após o registro de movimentações. Utilize a opção de baixa.',
+        'QUANTITY_LOCKED_BY_MOVEMENTS',
+        422,
+      );
+    }
+
+    this.validateCalendarDateOrThrow(input.validadeOriginal, 'data de validade original');
+
+    const category = await this.foodRepository.findCategoryById(input.categoriaId);
+    if (!category) {
+      throw new ResourceNotFoundError('Categoria não encontrada.', 'CATEGORY_NOT_FOUND');
+    }
+
+    let dataAbertura: string | null = input.dataAbertura ?? null;
+    let prazoAberturaDias: number | null = input.prazoAberturaDias ?? null;
+
+    if (input.estado === 'ABERTO') {
+      if (!dataAbertura) {
+        throw new ValidationDomainError(
+          'A data de abertura é obrigatória para alimentos no estado Aberto.',
+          'MISSING_OPENING_DATE',
+        );
+      }
+
+      this.validateCalendarDateOrThrow(dataAbertura, 'data de abertura');
+      this.calculator.validarDataAberturaNaoFutura(dataAbertura, serverDate);
+
+      if (prazoAberturaDias === null) {
+        prazoAberturaDias =
+          currentFood.estado === 'ABERTO' && currentFood.prazoAberturaDias !== null
+            ? currentFood.prazoAberturaDias
+            : category.prazoPadraoDias;
+      }
+    } else {
+      dataAbertura = null;
+      prazoAberturaDias = null;
+    }
+
+    const dataLimiteEfetiva = this.calculator.calcularDataLimiteEfetiva({
+      validadeOriginal: input.validadeOriginal,
+      estado: input.estado,
+      dataAbertura,
+      prazoAberturaDias,
+    });
+
+    const updatedFood = await this.foodRepository.updateFood({
+      contaId,
+      id: currentFood.id,
+      nome: this.normalizeFoodName(input.nome),
+      categoriaId: category.id,
+      quantidade: input.quantidade,
+      estado: input.estado,
+      validadeOriginal: input.validadeOriginal,
+      dataAbertura,
+      prazoAberturaDias,
       dataLimiteEfetiva,
     });
 
