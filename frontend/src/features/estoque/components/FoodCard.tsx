@@ -1,10 +1,11 @@
-import { ArrowDownCircle, PackageOpen } from 'lucide-react';
+import { ArrowDownCircle, CalendarClock, PackageOpen } from 'lucide-react';
 import type { FoodItemDTO } from '../api/foods.api.ts';
 import { ValidityStatusBadge } from './ValidityStatusBadge.tsx';
 
 export interface FoodCardProps {
   food: FoodItemDTO;
   onRegisterOpening?: (food: FoodItemDTO) => void;
+  onCorrectOpeningDate?: (food: FoodItemDTO) => void;
   onRegisterMovement?: (food: FoodItemDTO) => void;
 }
 
@@ -13,7 +14,12 @@ function formatPureDateBr(isoDate: string): string {
   return `${day}/${month}/${year}`;
 }
 
-export function FoodCard({ food, onRegisterOpening, onRegisterMovement }: FoodCardProps) {
+export function FoodCard({
+  food,
+  onRegisterOpening,
+  onCorrectOpeningDate,
+  onRegisterMovement,
+}: FoodCardProps) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-800">
       <div className="min-w-0">
@@ -41,6 +47,18 @@ export function FoodCard({ food, onRegisterOpening, onRegisterMovement }: FoodCa
           >
             <PackageOpen className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Registrar Abertura</span>
+          </button>
+        )}
+
+        {food.estado === 'ABERTO' && onCorrectOpeningDate && (
+          <button
+            type="button"
+            onClick={() => onCorrectOpeningDate(food)}
+            aria-label={`Corrigir data de abertura de ${food.nome}`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500"
+          >
+            <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Corrigir data de abertura</span>
           </button>
         )}
 
