@@ -49,7 +49,7 @@ export async function foodRoutes(app: FastifyInstance, deps: FoodControllerDeps)
       },
     },
     async (request, reply) => {
-      const result = await foodService.listActiveFoods(request.user.contaId, request.query.estado);
+      const result = await foodService.listActiveFoods(request.user.contaId, request.query);
       return reply.status(200).send(result);
     },
   );

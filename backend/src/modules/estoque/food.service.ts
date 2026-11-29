@@ -27,6 +27,11 @@ export interface ListActiveFoodsResult {
   serverDate: string;
 }
 
+export interface ListActiveFoodsQuery {
+  estado?: EstadoFiltro;
+  search?: string;
+}
+
 export interface CreateFoodResult {
   food: FoodItemDto;
   serverDate: string;
@@ -103,18 +108,23 @@ export class FoodService {
   }
 
   /**
-   * Lista alimentos ativos (`quantidade >= 1`) da conta autenticada (RN17), com filtro
-   * opcional por estado físico (RN05), ordenados pela menor data limite efetiva com
+   * Lista alimentos ativos (`quantidade >= 1`) da conta autenticada (RN17), combinando
+   * de forma cumulativa o filtro opcional por estado físico (RN05) com a busca textual
+   * parcial e case-insensitive (RN06), ordenados pela menor data limite efetiva com
    * desempate alfabético case-insensitive (RN11) e classificados dinamicamente com
    * base na data oficial do servidor (RN04, RN12, RN16).
    */
   public async listActiveFoods(
     contaId: string,
-    estadoFiltro: EstadoFiltro = 'TODOS',
+    filters: ListActiveFoodsQuery = {},
   ): Promise<ListActiveFoodsResult> {
     const serverDate = this.getServerDate();
-    const estado = estadoFiltro === 'TODOS' ? undefined : estadoFiltro;
-    const activeRecords = await this.foodRepository.listActiveByConta(contaId, estado);
+    const estado = filters.estado === 'TODOS' ? undefined : filters.estado;
+    const search = filters.search?.trim() || undefined;
+    const activeRecords = await this.foodRepository.listActiveByConta(contaId, {
+      estado,
+      search,
+    });
 
     const sortedRecords = [...activeRecords].sort((a, b) => {
       if (a.dataLimiteEfetiva !== b.dataLimiteEfetiva) {

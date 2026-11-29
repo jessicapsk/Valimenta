@@ -21,6 +21,7 @@ import type {
   FoodRecord,
   IFoodRepository,
   IncrementFoodLotQuantityParams,
+  ListActiveFoodsFilters,
   OpenEntireFoodLotParams,
   SplitAndOpenFoodLotParams,
   SplitAndOpenFoodLotResult,
@@ -87,14 +88,17 @@ class InMemoryFoodAndMovementStore implements IFoodRepository, IMovementReposito
 
   public async listActiveByConta(
     contaId: string,
-    estado?: FoodRecord['estado'],
+    filters: ListActiveFoodsFilters = {},
   ): Promise<FoodRecord[]> {
+    const normalizedSearch = filters.search?.trim().toLowerCase();
     return [...this.foods.values()]
       .filter(
         (f) =>
           f.contaId === contaId &&
           f.quantidade >= 1 &&
-          (estado === undefined || f.estado === estado),
+          (filters.estado === undefined || f.estado === filters.estado) &&
+          (filters.categoriaId === undefined || f.categoriaId === filters.categoriaId) &&
+          (normalizedSearch === undefined || f.nome.toLowerCase().includes(normalizedSearch)),
       )
       .map((f) => ({
         ...f,
@@ -617,6 +621,157 @@ describe('GET /api/foods — US10 Listagem de Alimentos Ativos por Validade (Iss
 
       expect(response.statusCode).toBe(400);
       expect(response.json<{ code: string }>().code).toBe('VALIDATION_ERROR');
+    });
+  });
+
+  describe('Busca textual por nome — US12 (Issue #42)', () => {
+    async function createOpenedFoodViaApi(nome: string, validadeOriginal: string): Promise<void> {
+      const food = await createFoodViaApi({ nome, validadeOriginal });
+      const response = await app.inject({
+        method: 'POST',
+        url: `/api/foods/${food.id}/open`,
+        headers: { cookie: sessionCookie },
+        payload: {
+          quantidade: 1,
+          dataAbertura: FIXED_SERVER_DATE,
+          prazoAberturaDias: 7,
+        },
+      });
+      expect(response.statusCode).toBe(200);
+    }
+
+    async function registerSecondAccount(): Promise<string> {
+      const regB = await app.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: {
+          email: 'outra-conta@valimenta.com',
+          senha: 'Password123',
+        },
+      });
+      const cookieObjB = regB.cookies.find((c) => c.name === SESSION_COOKIE_NAME);
+      if (!cookieObjB) {
+        throw new Error('Cookie de sessão da conta B ausente.');
+      }
+      return `${cookieObjB.name}=${cookieObjB.value}`;
+    }
+
+    it('Cenário 1 (US12 / RN06 / RN11): deve encontrar correspondência parcial e case-insensitive mantendo a ordenação por validade', async () => {
+      await createFoodViaApi({ nome: 'Leite Desnatado', validadeOriginal: '2026-10-12' });
+      await createFoodViaApi({ nome: 'Queijo Minas', validadeOriginal: '2026-10-09' });
+      await createFoodViaApi({ nome: 'Leite Integral', validadeOriginal: '2026-10-10' });
+
+      const partialResponse = await app.inject({
+        method: 'GET',
+        url: '/api/foods?search=lei',
+        headers: { cookie: sessionCookie },
+      });
+      const upperResponse = await app.inject({
+        method: 'GET',
+        url: '/api/foods?search=LEITE',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(partialResponse.statusCode).toBe(200);
+      expect(upperResponse.statusCode).toBe(200);
+      const expectedNames = ['Leite Integral', 'Leite Desnatado'];
+      expect(partialResponse.json<{ foods: FoodItemDto[] }>().foods.map((f) => f.nome)).toEqual(
+        expectedNames,
+      );
+      expect(upperResponse.json<{ foods: FoodItemDto[] }>().foods.map((f) => f.nome)).toEqual(
+        expectedNames,
+      );
+    });
+
+    it('Cenário 2 (US12 / US11): deve aplicar busca e filtro de estado cumulativamente (AND lógico)', async () => {
+      await createOpenedFoodViaApi('Leite Aberto', '2026-10-11');
+      await createFoodViaApi({ nome: 'Leite Fechado', validadeOriginal: '2026-10-09' });
+      await createOpenedFoodViaApi('Queijo Aberto', '2026-10-10');
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/foods?search=LEITE&estado=ABERTO',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json<{ foods: FoodItemDto[]; serverDate: string }>();
+      expect(body.foods.map((f) => f.nome)).toEqual(['Leite Aberto']);
+      expect(body.foods.every((f) => f.estado === 'ABERTO')).toBe(true);
+      expect(body.serverDate).toBe(FIXED_SERVER_DATE);
+    });
+
+    it('Cenário 3 (US12): deve retornar HTTP 200 com lista vazia quando o termo não existe', async () => {
+      await createFoodViaApi({ nome: 'Leite Desnatado', validadeOriginal: '2026-10-12' });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/foods?search=Iogurte%20de%20Morango',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ foods: [], serverDate: FIXED_SERVER_DATE });
+    });
+
+    it('Cenário 4 (US12): deve restaurar a lista completa quando a busca está vazia após trim', async () => {
+      await createOpenedFoodViaApi('Leite Aberto', '2026-10-11');
+      await createFoodViaApi({ nome: 'Queijo Minas', validadeOriginal: '2026-10-09' });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/foods?search=%20%20',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json<{ foods: FoodItemDto[] }>().foods.map((f) => f.nome)).toEqual([
+        'Queijo Minas',
+        'Leite Aberto',
+      ]);
+    });
+
+    it('Cenário 5 (US12 / RN17): deve buscar apenas entre os alimentos da própria conta', async () => {
+      await createFoodViaApi({ nome: 'Leite Conta A', validadeOriginal: '2026-10-12' });
+      const cookieB = await registerSecondAccount();
+      await createFoodViaApi({
+        nome: 'Leite Conta B',
+        validadeOriginal: '2026-10-09',
+        cookie: cookieB,
+      });
+
+      const listA = await app.inject({
+        method: 'GET',
+        url: '/api/foods?search=leITE',
+        headers: { cookie: sessionCookie },
+      });
+      const listB = await app.inject({
+        method: 'GET',
+        url: '/api/foods?search=leITE',
+        headers: { cookie: cookieB },
+      });
+
+      expect(listA.statusCode).toBe(200);
+      expect(listB.statusCode).toBe(200);
+      expect(listA.json<{ foods: FoodItemDto[] }>().foods.map((f) => f.nome)).toEqual([
+        'Leite Conta A',
+      ]);
+      expect(listB.json<{ foods: FoodItemDto[] }>().foods.map((f) => f.nome)).toEqual([
+        'Leite Conta B',
+      ]);
+    });
+
+    it('Guardrail (RN06): deve tratar % e _ como caracteres literais, sem interpolação de SQL', async () => {
+      await createFoodViaApi({ nome: 'Leite Integral', validadeOriginal: '2026-10-12' });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/foods?search=%25',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json<{ foods: FoodItemDto[] }>().foods).toEqual([]);
     });
   });
 });
