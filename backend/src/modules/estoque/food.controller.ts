@@ -6,6 +6,7 @@ import {
   createFoodResponseSchema,
   foodIdParamsSchema,
   listCategoriesResponseSchema,
+  listFoodsQuerySchema,
   listFoodsResponseSchema,
   openFoodBodySchema,
   openFoodResponseSchema,
@@ -41,13 +42,14 @@ export async function foodRoutes(app: FastifyInstance, deps: FoodControllerDeps)
     {
       preHandler: [requireAuth],
       schema: {
+        querystring: listFoodsQuerySchema,
         response: {
           200: listFoodsResponseSchema,
         },
       },
     },
     async (request, reply) => {
-      const result = await foodService.listActiveFoods(request.user.contaId);
+      const result = await foodService.listActiveFoods(request.user.contaId, request.query.estado);
       return reply.status(200).send(result);
     },
   );
