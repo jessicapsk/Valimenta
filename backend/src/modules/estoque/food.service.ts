@@ -9,7 +9,13 @@ import {
   validadeCalculatorEngine,
 } from './domain/validade-calculator.engine.js';
 import type { FoodRecord, IFoodRepository } from './food.repository.js';
-import type { CategoryDto, CreateFoodInput, FoodItemDto, OpenFoodInput } from './food.schema.js';
+import type {
+  CategoryDto,
+  CreateFoodInput,
+  EstadoFiltro,
+  FoodItemDto,
+  OpenFoodInput,
+} from './food.schema.js';
 
 export interface ListCategoriesResult {
   categories: CategoryDto[];
@@ -97,13 +103,18 @@ export class FoodService {
   }
 
   /**
-   * Lista alimentos ativos (`quantidade >= 1`) da conta autenticada (RN17),
-   * ordenados pela menor data limite efetiva com desempate alfabético case-insensitive (RN11)
-   * e classificados dinamicamente com base na data oficial do servidor (RN04, RN12, RN16).
+   * Lista alimentos ativos (`quantidade >= 1`) da conta autenticada (RN17), com filtro
+   * opcional por estado físico (RN05), ordenados pela menor data limite efetiva com
+   * desempate alfabético case-insensitive (RN11) e classificados dinamicamente com
+   * base na data oficial do servidor (RN04, RN12, RN16).
    */
-  public async listActiveFoods(contaId: string): Promise<ListActiveFoodsResult> {
+  public async listActiveFoods(
+    contaId: string,
+    estadoFiltro: EstadoFiltro = 'TODOS',
+  ): Promise<ListActiveFoodsResult> {
     const serverDate = this.getServerDate();
-    const activeRecords = await this.foodRepository.listActiveByConta(contaId);
+    const estado = estadoFiltro === 'TODOS' ? undefined : estadoFiltro;
+    const activeRecords = await this.foodRepository.listActiveByConta(contaId, estado);
 
     const sortedRecords = [...activeRecords].sort((a, b) => {
       if (a.dataLimiteEfetiva !== b.dataLimiteEfetiva) {

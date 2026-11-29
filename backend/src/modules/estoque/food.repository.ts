@@ -82,7 +82,7 @@ export interface SplitAndOpenFoodLotResult {
 export interface IFoodRepository {
   listCategories(): Promise<CategoryRecord[]>;
   findCategoryById(id: string): Promise<CategoryRecord | null>;
-  listActiveByConta(contaId: string): Promise<FoodRecord[]>;
+  listActiveByConta(contaId: string, estado?: EstadoAlimento): Promise<FoodRecord[]>;
   findByIdAndConta(id: string, contaId: string): Promise<FoodRecord | null>;
   findMatchingActiveLot(params: FindMatchingFoodLotParams): Promise<FoodRecord | null>;
   createLot(params: CreateFoodLotParams): Promise<FoodRecord>;
@@ -164,13 +164,15 @@ export class PrismaFoodRepository implements IFoodRepository {
 
   /**
    * Consulta alimentos ativos (`quantidade >= 1`) pertencentes exclusivamente à conta (RN17),
-   * ordenando por data limite efetiva ascendente no banco e incluindo a contagem de movimentações.
+   * aplicando opcionalmente o filtro de estado físico (RN05), ordenando por data limite
+   * efetiva ascendente no banco e incluindo a contagem de movimentações.
    */
-  public async listActiveByConta(contaId: string): Promise<FoodRecord[]> {
+  public async listActiveByConta(contaId: string, estado?: EstadoAlimento): Promise<FoodRecord[]> {
     const rows = await prisma.alimento.findMany({
       where: {
         contaId,
         quantidade: { gte: 1 },
+        ...(estado ? { estado } : {}),
       },
       include: {
         categoria: true,

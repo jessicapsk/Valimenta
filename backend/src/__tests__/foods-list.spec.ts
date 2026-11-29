@@ -85,9 +85,17 @@ class InMemoryFoodAndMovementStore implements IFoodRepository, IMovementReposito
     return this.categories.find((c) => c.id === id) ?? null;
   }
 
-  public async listActiveByConta(contaId: string): Promise<FoodRecord[]> {
+  public async listActiveByConta(
+    contaId: string,
+    estado?: FoodRecord['estado'],
+  ): Promise<FoodRecord[]> {
     return [...this.foods.values()]
-      .filter((f) => f.contaId === contaId && f.quantidade >= 1)
+      .filter(
+        (f) =>
+          f.contaId === contaId &&
+          f.quantidade >= 1 &&
+          (estado === undefined || f.estado === estado),
+      )
       .map((f) => ({
         ...f,
         possuiMovimentacoes: this.countMovementsForFood(f.id) > 0,
@@ -505,5 +513,110 @@ describe('GET /api/foods — US10 Listagem de Alimentos Ativos por Validade (Iss
     expect(listB.json<{ foods: FoodItemDto[] }>().foods.map((f) => f.nome)).toEqual([
       'Item Privado Conta B',
     ]);
+  });
+
+  describe('Filtro por estado — US11 (Issue #40)', () => {
+    async function createOpenedFoodViaApi(nome: string, validadeOriginal: string): Promise<void> {
+      const food = await createFoodViaApi({ nome, validadeOriginal });
+      const response = await app.inject({
+        method: 'POST',
+        url: `/api/foods/${food.id}/open`,
+        headers: { cookie: sessionCookie },
+        payload: {
+          quantidade: 1,
+          dataAbertura: FIXED_SERVER_DATE,
+          prazoAberturaDias: 7,
+        },
+      });
+      expect(response.statusCode).toBe(200);
+    }
+
+    async function createMixedStateFoods(): Promise<void> {
+      await createFoodViaApi({ nome: 'Fechado A', validadeOriginal: '2026-10-09' });
+      await createOpenedFoodViaApi('Aberto A', '2026-10-11');
+      await createFoodViaApi({ nome: 'Fechado B', validadeOriginal: '2026-10-10' });
+      await createOpenedFoodViaApi('Aberto B', '2026-10-12');
+    }
+
+    it('Cenário 1 (US11 / RN05 / RN11): deve listar apenas alimentos ABERTOS mantendo a ordenação por validade', async () => {
+      await createMixedStateFoods();
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/foods?estado=ABERTO',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json<{ foods: FoodItemDto[]; serverDate: string }>();
+      expect(body.foods.map((f) => f.nome)).toEqual(['Aberto A', 'Aberto B']);
+      expect(body.foods.every((f) => f.estado === 'ABERTO')).toBe(true);
+      expect(body.serverDate).toBe(FIXED_SERVER_DATE);
+    });
+
+    it('Cenário 2 (US11 / RN05 / RN11): deve listar apenas alimentos FECHADOS mantendo a ordenação por validade', async () => {
+      await createMixedStateFoods();
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/foods?estado=FECHADO',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json<{ foods: FoodItemDto[]; serverDate: string }>();
+      expect(body.foods.map((f) => f.nome)).toEqual(['Fechado A', 'Fechado B']);
+      expect(body.foods.every((f) => f.estado === 'FECHADO')).toBe(true);
+      expect(body.serverDate).toBe(FIXED_SERVER_DATE);
+    });
+
+    it('Cenário 3 (US11): deve restaurar o conjunto completo com estado=TODOS e com ausência do parâmetro', async () => {
+      await createMixedStateFoods();
+
+      const explicitResponse = await app.inject({
+        method: 'GET',
+        url: '/api/foods?estado=TODOS',
+        headers: { cookie: sessionCookie },
+      });
+      const defaultResponse = await app.inject({
+        method: 'GET',
+        url: '/api/foods',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(explicitResponse.statusCode).toBe(200);
+      expect(defaultResponse.statusCode).toBe(200);
+      const expectedNames = ['Fechado A', 'Fechado B', 'Aberto A', 'Aberto B'];
+      expect(explicitResponse.json<{ foods: FoodItemDto[] }>().foods.map((f) => f.nome)).toEqual(
+        expectedNames,
+      );
+      expect(defaultResponse.json<{ foods: FoodItemDto[] }>().foods.map((f) => f.nome)).toEqual(
+        expectedNames,
+      );
+    });
+
+    it('Cenário 4 (US11): deve retornar HTTP 200 com lista vazia quando nenhum alimento corresponde ao estado filtrado', async () => {
+      await createFoodViaApi({ nome: 'Somente Fechado', validadeOriginal: '2026-10-09' });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/foods?estado=ABERTO',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ foods: [], serverDate: FIXED_SERVER_DATE });
+    });
+
+    it('Guardrail (RI/Query): deve rejeitar estado fora de TODOS | ABERTO | FECHADO com HTTP 400', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/foods?estado=INVALIDO',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json<{ code: string }>().code).toBe('VALIDATION_ERROR');
+    });
   });
 });

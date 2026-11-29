@@ -16,6 +16,10 @@ export const listCategoriesResponseSchema = z.object({
   serverDate: z.string().regex(ISO_DATE_REGEX),
 });
 
+export const listFoodsQuerySchema = z.object({
+  estado: z.enum(['TODOS', 'ABERTO', 'FECHADO']).optional().default('TODOS'),
+});
+
 export const createFoodBodySchema = z.object({
   nome: z
     .string({ required_error: 'O nome do alimento é obrigatório.' })
@@ -112,6 +116,8 @@ export const openFoodResponseSchema = z.object({
 });
 
 export type CategoryDto = z.infer<typeof categoryDtoSchema>;
+export type ListFoodsQuery = z.infer<typeof listFoodsQuerySchema>;
+export type EstadoFiltro = ListFoodsQuery['estado'];
 export type CreateFoodInput = z.infer<typeof createFoodBodySchema>;
 export type OpenFoodInput = z.infer<typeof openFoodBodySchema>;
 export type FoodItemDto = z.infer<typeof foodItemDtoSchema>;
