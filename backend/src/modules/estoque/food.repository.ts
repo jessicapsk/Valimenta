@@ -61,6 +61,13 @@ export interface OpenEntireFoodLotParams {
   dataLimiteEfetiva: string;
 }
 
+export interface UpdateOpeningDateParams {
+  contaId: string;
+  id: string;
+  dataAbertura: string;
+  dataLimiteEfetiva: string;
+}
+
 export interface SplitAndOpenFoodLotParams {
   contaId: string;
   closedLotId: string;
@@ -94,6 +101,7 @@ export interface IFoodRepository {
   createLot(params: CreateFoodLotParams): Promise<FoodRecord>;
   incrementLotQuantity(params: IncrementFoodLotQuantityParams): Promise<FoodRecord>;
   openEntireLot(params: OpenEntireFoodLotParams): Promise<FoodRecord>;
+  updateOpeningDate(params: UpdateOpeningDateParams): Promise<FoodRecord>;
   splitAndOpenLotAtomically(params: SplitAndOpenFoodLotParams): Promise<SplitAndOpenFoodLotResult>;
 }
 
@@ -312,6 +320,29 @@ export class PrismaFoodRepository implements IFoodRepository {
         estado: 'ABERTO',
         dataAbertura: fromPureDate(params.dataAbertura),
         prazoAberturaDias: params.prazoAberturaDias,
+        dataLimiteEfetiva: fromPureDate(params.dataLimiteEfetiva),
+      },
+      include: {
+        categoria: true,
+        _count: {
+          select: {
+            movimentacoes: true,
+          },
+        },
+      },
+    });
+
+    return mapPrismaAlimentoToFoodRecord(updated);
+  }
+
+  public async updateOpeningDate(params: UpdateOpeningDateParams): Promise<FoodRecord> {
+    const updated = await prisma.alimento.update({
+      where: {
+        id: params.id,
+        contaId: params.contaId,
+      },
+      data: {
+        dataAbertura: fromPureDate(params.dataAbertura),
         dataLimiteEfetiva: fromPureDate(params.dataLimiteEfetiva),
       },
       include: {

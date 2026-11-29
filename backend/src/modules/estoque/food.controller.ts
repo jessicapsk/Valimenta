@@ -2,6 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { requireAuth } from '../../shared/http/middlewares/require-auth.js';
 import {
+  correctOpeningDateBodySchema,
+  correctOpeningDateResponseSchema,
   createFoodBodySchema,
   createFoodResponseSchema,
   foodIdParamsSchema,
@@ -85,6 +87,28 @@ export async function foodRoutes(app: FastifyInstance, deps: FoodControllerDeps)
     },
     async (request, reply) => {
       const result = await foodService.openFood(
+        request.user.contaId,
+        request.params.id,
+        request.body,
+      );
+      return reply.status(200).send(result);
+    },
+  );
+
+  typedApp.patch(
+    '/api/foods/:id/opening-date',
+    {
+      preHandler: [requireAuth],
+      schema: {
+        params: foodIdParamsSchema,
+        body: correctOpeningDateBodySchema,
+        response: {
+          200: correctOpeningDateResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const result = await foodService.correctOpeningDate(
         request.user.contaId,
         request.params.id,
         request.body,
