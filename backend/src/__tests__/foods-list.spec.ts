@@ -774,4 +774,138 @@ describe('GET /api/foods — US10 Listagem de Alimentos Ativos por Validade (Iss
       expect(response.json<{ foods: FoodItemDto[] }>().foods).toEqual([]);
     });
   });
+
+  describe('Filtro por categoria — US13 (Issue #44)', () => {
+    async function createOpenedFoodViaApi(
+      nome: string,
+      categoriaNome: string,
+      validadeOriginal: string,
+    ): Promise<void> {
+      const food = await createFoodViaApi({ nome, categoriaNome, validadeOriginal });
+      const response = await app.inject({
+        method: 'POST',
+        url: `/api/foods/${food.id}/open`,
+        headers: { cookie: sessionCookie },
+        payload: {
+          quantidade: 1,
+          dataAbertura: FIXED_SERVER_DATE,
+          prazoAberturaDias: 7,
+        },
+      });
+      expect(response.statusCode).toBe(200);
+    }
+
+    it('Cenário 1 (US13 / RN13 / RN11): deve listar apenas a categoria selecionada mantendo a ordenação por validade', async () => {
+      const laticiniosId = getCategoryIdByName('Laticínios');
+      await createFoodViaApi({
+        nome: 'Leite Desnatado',
+        categoriaNome: 'Laticínios',
+        validadeOriginal: '2026-10-12',
+      });
+      await createFoodViaApi({
+        nome: 'Queijo Minas',
+        categoriaNome: 'Laticínios',
+        validadeOriginal: '2026-10-10',
+      });
+      await createFoodViaApi({
+        nome: 'Arroz Integral',
+        categoriaNome: 'Grãos e Cereais',
+        validadeOriginal: '2026-10-11',
+      });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/foods?categoriaId=${laticiniosId}`,
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json<{ foods: FoodItemDto[]; serverDate: string }>();
+      expect(body.foods.map((f) => f.nome)).toEqual(['Queijo Minas', 'Leite Desnatado']);
+      expect(body.foods.every((f) => f.categoria.id === laticiniosId)).toBe(true);
+      expect(body.serverDate).toBe(FIXED_SERVER_DATE);
+    });
+
+    it('Cenário 2 (US13): deve restaurar todas as categorias quando o parâmetro é omitido', async () => {
+      await createFoodViaApi({
+        nome: 'Leite Desnatado',
+        categoriaNome: 'Laticínios',
+        validadeOriginal: '2026-10-12',
+      });
+      await createFoodViaApi({
+        nome: 'Queijo Minas',
+        categoriaNome: 'Laticínios',
+        validadeOriginal: '2026-10-10',
+      });
+      await createFoodViaApi({
+        nome: 'Arroz Integral',
+        categoriaNome: 'Grãos e Cereais',
+        validadeOriginal: '2026-10-11',
+      });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/foods',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json<{ foods: FoodItemDto[] }>().foods.map((f) => f.nome)).toEqual([
+        'Queijo Minas',
+        'Arroz Integral',
+        'Leite Desnatado',
+      ]);
+    });
+
+    it('Cenário 3 (US13 / US11 / US12): deve combinar categoria, estado e busca cumulativamente', async () => {
+      const laticiniosId = getCategoryIdByName('Laticínios');
+      await createOpenedFoodViaApi('Leite Aberto', 'Laticínios', '2026-10-11');
+      await createFoodViaApi({
+        nome: 'Leite Fechado',
+        categoriaNome: 'Laticínios',
+        validadeOriginal: '2026-10-09',
+      });
+      await createOpenedFoodViaApi('Arroz Aberto', 'Grãos e Cereais', '2026-10-10');
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/foods?categoriaId=${laticiniosId}&estado=ABERTO&search=lei`,
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const { foods } = response.json<{ foods: FoodItemDto[] }>();
+      expect(foods.map((f) => f.nome)).toEqual(['Leite Aberto']);
+      expect(foods[0]?.categoria.id).toBe(laticiniosId);
+      expect(foods[0]?.estado).toBe('ABERTO');
+    });
+
+    it('Cenário 4 (US13): deve retornar HTTP 200 com lista vazia quando a categoria não possui itens ativos', async () => {
+      await createFoodViaApi({
+        nome: 'Leite Desnatado',
+        categoriaNome: 'Laticínios',
+        validadeOriginal: '2026-10-12',
+      });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/foods?categoriaId=${getCategoryIdByName('Congelados')}`,
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ foods: [], serverDate: FIXED_SERVER_DATE });
+    });
+
+    it('Guardrail (RI/Query): deve rejeitar categoriaId com formato inválido com HTTP 400', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/foods?categoriaId=nao-e-uuid',
+        headers: { cookie: sessionCookie },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json<{ code: string }>().code).toBe('VALIDATION_ERROR');
+    });
+  });
 });

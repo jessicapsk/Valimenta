@@ -29,6 +29,7 @@ export interface ListActiveFoodsResult {
 
 export interface ListActiveFoodsQuery {
   estado?: EstadoFiltro;
+  categoriaId?: string;
   search?: string;
 }
 
@@ -109,10 +110,10 @@ export class FoodService {
 
   /**
    * Lista alimentos ativos (`quantidade >= 1`) da conta autenticada (RN17), combinando
-   * de forma cumulativa o filtro opcional por estado físico (RN05) com a busca textual
-   * parcial e case-insensitive (RN06), ordenados pela menor data limite efetiva com
-   * desempate alfabético case-insensitive (RN11) e classificados dinamicamente com
-   * base na data oficial do servidor (RN04, RN12, RN16).
+   * de forma cumulativa os filtros opcionais por estado físico (RN05), categoria (RN13)
+   * e busca textual parcial case-insensitive (RN06), ordenados pela menor data limite
+   * efetiva com desempate alfabético case-insensitive (RN11) e classificados
+   * dinamicamente com base na data oficial do servidor (RN04, RN12, RN16).
    */
   public async listActiveFoods(
     contaId: string,
@@ -123,6 +124,7 @@ export class FoodService {
     const search = filters.search?.trim() || undefined;
     const activeRecords = await this.foodRepository.listActiveByConta(contaId, {
       estado,
+      categoriaId: filters.categoriaId,
       search,
     });
 
