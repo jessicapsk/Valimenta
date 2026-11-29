@@ -82,6 +82,42 @@ export const openFoodBodySchema = z.object({
     .min(1, INVALID_SHELF_LIFE_MESSAGE),
 });
 
+export const updateFoodBodySchema = z.object({
+  nome: z
+    .string({ required_error: 'O nome do alimento é obrigatório.' })
+    .trim()
+    .min(1, 'O nome do alimento é obrigatório.'),
+  categoriaId: z
+    .string({ required_error: 'A categoria do alimento é obrigatória.' })
+    .uuid('A categoria informada é inválida.'),
+  validadeOriginal: z
+    .string({
+      required_error: 'A data de validade original é obrigatória.',
+    })
+    .regex(ISO_DATE_REGEX, 'A data de validade original deve estar no formato YYYY-MM-DD.'),
+  quantidade: z
+    .number({
+      required_error: INVALID_QUANTITY_MESSAGE,
+      invalid_type_error: INVALID_QUANTITY_MESSAGE,
+    })
+    .int(INVALID_QUANTITY_MESSAGE)
+    .min(1, INVALID_QUANTITY_MESSAGE),
+  estado: z.enum(['FECHADO', 'ABERTO']),
+  dataAbertura: z
+    .string()
+    .regex(ISO_DATE_REGEX, 'A data de abertura deve estar no formato YYYY-MM-DD.')
+    .optional()
+    .nullable(),
+  prazoAberturaDias: z
+    .number({
+      invalid_type_error: INVALID_SHELF_LIFE_MESSAGE,
+    })
+    .int(INVALID_SHELF_LIFE_MESSAGE)
+    .min(1, INVALID_SHELF_LIFE_MESSAGE)
+    .optional()
+    .nullable(),
+});
+
 export const correctOpeningDateBodySchema = z.object({
   dataAbertura: z
     .string({ required_error: 'A data de abertura é obrigatória.' })
@@ -128,10 +164,16 @@ export const correctOpeningDateResponseSchema = z.object({
   serverDate: z.string().regex(ISO_DATE_REGEX),
 });
 
+export const updateFoodResponseSchema = z.object({
+  food: foodItemDtoSchema,
+  serverDate: z.string().regex(ISO_DATE_REGEX),
+});
+
 export type CategoryDto = z.infer<typeof categoryDtoSchema>;
 export type ListFoodsQuery = z.infer<typeof listFoodsQuerySchema>;
 export type EstadoFiltro = ListFoodsQuery['estado'];
 export type CreateFoodInput = z.infer<typeof createFoodBodySchema>;
 export type OpenFoodInput = z.infer<typeof openFoodBodySchema>;
 export type CorrectOpeningDateInput = z.infer<typeof correctOpeningDateBodySchema>;
+export type UpdateFoodInput = z.infer<typeof updateFoodBodySchema>;
 export type FoodItemDto = z.infer<typeof foodItemDtoSchema>;

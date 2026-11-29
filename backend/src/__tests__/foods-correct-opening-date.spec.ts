@@ -25,6 +25,7 @@ import type {
   OpenEntireFoodLotParams,
   SplitAndOpenFoodLotParams,
   SplitAndOpenFoodLotResult,
+  UpdateFoodParams,
   UpdateOpeningDateParams,
 } from '../modules/estoque/food.repository.js';
 import { CATEGORIAS_FIXAS_CATALOGO } from '../shared/database/categories-catalog.js';
@@ -183,6 +184,26 @@ class InMemoryFoodRepository implements IFoodRepository {
       dataAbertura: params.dataAbertura,
       dataLimiteEfetiva: params.dataLimiteEfetiva,
       atualizadoEm: new Date('2026-10-08T14:10:00.000Z'),
+    };
+    this.foods.set(updated.id, updated);
+    return updated;
+  }
+
+  public async updateFood(params: UpdateFoodParams): Promise<FoodRecord> {
+    const existing = this.foods.get(params.id);
+    if (!existing || existing.contaId !== params.contaId) {
+      throw new Error('Alimento não encontrado para edição.');
+    }
+    const updated: FoodRecord = {
+      ...existing,
+      nome: params.nome,
+      categoriaId: params.categoriaId,
+      quantidade: params.quantidade,
+      estado: params.estado,
+      validadeOriginal: params.validadeOriginal,
+      dataAbertura: params.dataAbertura,
+      prazoAberturaDias: params.prazoAberturaDias,
+      dataLimiteEfetiva: params.dataLimiteEfetiva,
     };
     this.foods.set(updated.id, updated);
     return updated;

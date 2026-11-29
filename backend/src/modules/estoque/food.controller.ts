@@ -12,6 +12,8 @@ import {
   listFoodsResponseSchema,
   openFoodBodySchema,
   openFoodResponseSchema,
+  updateFoodBodySchema,
+  updateFoodResponseSchema,
 } from './food.schema.js';
 import type { FoodService } from './food.service.js';
 
@@ -87,6 +89,28 @@ export async function foodRoutes(app: FastifyInstance, deps: FoodControllerDeps)
     },
     async (request, reply) => {
       const result = await foodService.openFood(
+        request.user.contaId,
+        request.params.id,
+        request.body,
+      );
+      return reply.status(200).send(result);
+    },
+  );
+
+  typedApp.put(
+    '/api/foods/:id',
+    {
+      preHandler: [requireAuth],
+      schema: {
+        params: foodIdParamsSchema,
+        body: updateFoodBodySchema,
+        response: {
+          200: updateFoodResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const result = await foodService.updateFood(
         request.user.contaId,
         request.params.id,
         request.body,
