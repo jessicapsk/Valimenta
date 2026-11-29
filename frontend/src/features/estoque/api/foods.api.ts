@@ -4,6 +4,11 @@ export type EstadoAlimento = 'FECHADO' | 'ABERTO';
 
 export type EstadoFiltro = 'TODOS' | EstadoAlimento;
 
+export interface FoodListFilters {
+  estado?: EstadoFiltro;
+  search?: string;
+}
+
 export type SituacaoValidade = 'NORMAL' | 'PROXIMO_VENCIMENTO' | 'VENCE_HOJE' | 'VENCIDO';
 
 export interface CategoryDTO {
@@ -101,14 +106,25 @@ export async function fetchCategories(
 }
 
 export async function fetchFoods(
-  estado: EstadoFiltro = 'TODOS',
+  filters: FoodListFilters = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<ListFoodsResponse> {
-  const queryString = estado === 'TODOS' ? '' : `?estado=${estado}`;
-  const response = await fetchImpl(`${API_BASE_URL}/api/foods${queryString}`, {
-    method: 'GET',
-    credentials: 'include',
-  });
+  const params = new URLSearchParams();
+  if (filters.estado && filters.estado !== 'TODOS') {
+    params.set('estado', filters.estado);
+  }
+  const search = filters.search?.trim();
+  if (search) {
+    params.set('search', search);
+  }
+  const queryString = params.toString();
+  const response = await fetchImpl(
+    `${API_BASE_URL}/api/foods${queryString ? `?${queryString}` : ''}`,
+    {
+      method: 'GET',
+      credentials: 'include',
+    },
+  );
 
   const data = (await response.json()) as {
     foods?: FoodItemDTO[];
