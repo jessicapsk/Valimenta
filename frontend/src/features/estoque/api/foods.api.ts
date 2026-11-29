@@ -40,6 +40,16 @@ export interface OpenFoodInput {
   prazoAberturaDias: number;
 }
 
+export interface UpdateFoodInput {
+  nome: string;
+  categoriaId: string;
+  validadeOriginal: string;
+  quantidade: number;
+  estado: EstadoAlimento;
+  dataAbertura: string | null;
+  prazoAberturaDias: number | null;
+}
+
 export interface CorrectOpeningDateInput {
   dataAbertura: string;
 }
@@ -76,6 +86,11 @@ export interface CreateFoodResponse {
 export interface OpenFoodResponse {
   openedFood: FoodItemDTO;
   remainingClosedFood: FoodItemDTO | null;
+  serverDate: string;
+}
+
+export interface UpdateFoodResponse {
+  food: FoodItemDTO;
   serverDate: string;
 }
 
@@ -224,6 +239,41 @@ export async function openFood(
   return {
     openedFood: data.openedFood,
     remainingClosedFood: data.remainingClosedFood ?? null,
+    serverDate: data.serverDate,
+  };
+}
+
+export async function updateFood(
+  foodId: string,
+  input: UpdateFoodInput,
+  fetchImpl: typeof fetch = fetch,
+): Promise<UpdateFoodResponse> {
+  const response = await fetchImpl(`${API_BASE_URL}/api/foods/${foodId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify(input),
+  });
+
+  const data = (await response.json()) as {
+    food?: FoodItemDTO;
+    serverDate?: string;
+    message?: string;
+    code?: string;
+  };
+
+  if (!response.ok || !data.food || !data.serverDate) {
+    throw new ApiError(
+      data.message ?? 'Não foi possível editar o alimento.',
+      response.status,
+      data.code ?? 'UPDATE_FOOD_ERROR',
+    );
+  }
+
+  return {
+    food: data.food,
     serverDate: data.serverDate,
   };
 }
