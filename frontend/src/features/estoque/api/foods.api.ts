@@ -40,6 +40,10 @@ export interface OpenFoodInput {
   prazoAberturaDias: number;
 }
 
+export interface CorrectOpeningDateInput {
+  dataAbertura: string;
+}
+
 export interface FoodItemDTO {
   id: string;
   contaId: string;
@@ -72,6 +76,11 @@ export interface CreateFoodResponse {
 export interface OpenFoodResponse {
   openedFood: FoodItemDTO;
   remainingClosedFood: FoodItemDTO | null;
+  serverDate: string;
+}
+
+export interface CorrectOpeningDateResponse {
+  food: FoodItemDTO;
   serverDate: string;
 }
 
@@ -215,6 +224,41 @@ export async function openFood(
   return {
     openedFood: data.openedFood,
     remainingClosedFood: data.remainingClosedFood ?? null,
+    serverDate: data.serverDate,
+  };
+}
+
+export async function correctOpeningDate(
+  foodId: string,
+  input: CorrectOpeningDateInput,
+  fetchImpl: typeof fetch = fetch,
+): Promise<CorrectOpeningDateResponse> {
+  const response = await fetchImpl(`${API_BASE_URL}/api/foods/${foodId}/opening-date`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify(input),
+  });
+
+  const data = (await response.json()) as {
+    food?: FoodItemDTO;
+    serverDate?: string;
+    message?: string;
+    code?: string;
+  };
+
+  if (!response.ok || !data.food || !data.serverDate) {
+    throw new ApiError(
+      data.message ?? 'Não foi possível corrigir a data de abertura.',
+      response.status,
+      data.code ?? 'CORRECT_OPENING_DATE_ERROR',
+    );
+  }
+
+  return {
+    food: data.food,
     serverDate: data.serverDate,
   };
 }
