@@ -19,8 +19,12 @@ import {
   type ListFoodsResponse,
   type OpenFoodInput,
   type OpenFoodResponse,
+  type UpdateFoodInput,
+  type UpdateFoodResponse,
+  updateFood,
 } from '../features/estoque/api/foods.api.ts';
 import { CreateFoodModal } from '../features/estoque/components/CreateFoodModal.tsx';
+import { EditFoodModal } from '../features/estoque/components/EditFoodModal.tsx';
 import { EditOpeningDateModal } from '../features/estoque/components/EditOpeningDateModal.tsx';
 import { FoodCard } from '../features/estoque/components/FoodCard.tsx';
 import { FoodFiltersBar } from '../features/estoque/components/FoodFiltersBar.tsx';
@@ -47,6 +51,7 @@ export interface FoodsDashboardPageProps {
     foodId: string,
     input: RegisterMovementInput,
   ) => Promise<RegisterMovementResponse>;
+  updateFoodFn?: (foodId: string, input: UpdateFoodInput) => Promise<UpdateFoodResponse>;
 }
 
 function getEmptyMessage({ estado, categoriaId, search }: FoodFilters): string {
@@ -80,6 +85,7 @@ export function FoodsDashboardPage({
   correctOpeningDateFn = correctOpeningDate,
   fetchCategoriesFn = fetchCategories,
   registerMovementFn,
+  updateFoodFn = updateFood,
 }: FoodsDashboardPageProps) {
   const [foods, setFoods] = useState<FoodItemDTO[]>(initialFoods ?? []);
   const [categories, setCategories] = useState<CategoryDTO[]>(initialCategories ?? []);
@@ -96,6 +102,7 @@ export function FoodsDashboardPage({
   const [foodToCorrectOpeningDate, setFoodToCorrectOpeningDate] = useState<FoodItemDTO | null>(
     null,
   );
+  const [foodToEdit, setFoodToEdit] = useState<FoodItemDTO | null>(null);
   const [foodToMove, setFoodToMove] = useState<FoodItemDTO | null>(null);
 
   const { estado, categoriaId, search } = filters;
@@ -209,6 +216,11 @@ export function FoodsDashboardPage({
     setFoods((prev) => prev.map((item) => (item.id === result.food.id ? result.food : item)));
   }
 
+  function handleUpdateFoodSuccess(result: UpdateFoodResponse): void {
+    setServerDate(result.serverDate);
+    setFoods((prev) => prev.map((item) => (item.id === result.food.id ? result.food : item)));
+  }
+
   function handleMovementSuccess(result: RegisterMovementResponse): void {
     setServerDate(result.serverDate);
     setFoods((prev) => {
@@ -275,6 +287,7 @@ export function FoodsDashboardPage({
             <FoodCard
               key={item.id}
               food={item}
+              onEdit={setFoodToEdit}
               onRegisterOpening={setFoodToOpen}
               onCorrectOpeningDate={setFoodToCorrectOpeningDate}
               onRegisterMovement={setFoodToMove}
@@ -297,6 +310,15 @@ export function FoodsDashboardPage({
         onSuccess={handleOpenSuccess}
         openFoodFn={openFoodFn}
         fetchCategoriesFn={fetchCategoriesFn}
+      />
+
+      <EditFoodModal
+        food={foodToEdit}
+        serverDate={serverDate}
+        categories={categories}
+        onClose={() => setFoodToEdit(null)}
+        onSuccess={handleUpdateFoodSuccess}
+        updateFoodFn={updateFoodFn}
       />
 
       <EditOpeningDateModal
