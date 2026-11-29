@@ -18,6 +18,7 @@ export const listCategoriesResponseSchema = z.object({
 
 export const listFoodsQuerySchema = z.object({
   estado: z.enum(['TODOS', 'ABERTO', 'FECHADO']).optional().default('TODOS'),
+  search: z.string().trim().optional(),
 });
 
 export const createFoodBodySchema = z.object({

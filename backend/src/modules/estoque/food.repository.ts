@@ -79,10 +79,16 @@ export interface SplitAndOpenFoodLotResult {
   remainingClosedLot: FoodRecord;
 }
 
+export interface ListActiveFoodsFilters {
+  estado?: EstadoAlimento;
+  categoriaId?: string;
+  search?: string;
+}
+
 export interface IFoodRepository {
   listCategories(): Promise<CategoryRecord[]>;
   findCategoryById(id: string): Promise<CategoryRecord | null>;
-  listActiveByConta(contaId: string, estado?: EstadoAlimento): Promise<FoodRecord[]>;
+  listActiveByConta(contaId: string, filters?: ListActiveFoodsFilters): Promise<FoodRecord[]>;
   findByIdAndConta(id: string, contaId: string): Promise<FoodRecord | null>;
   findMatchingActiveLot(params: FindMatchingFoodLotParams): Promise<FoodRecord | null>;
   createLot(params: CreateFoodLotParams): Promise<FoodRecord>;
@@ -164,15 +170,21 @@ export class PrismaFoodRepository implements IFoodRepository {
 
   /**
    * Consulta alimentos ativos (`quantidade >= 1`) pertencentes exclusivamente à conta (RN17),
-   * aplicando opcionalmente o filtro de estado físico (RN05), ordenando por data limite
-   * efetiva ascendente no banco e incluindo a contagem de movimentações.
+   * aplicando de forma cumulativa os predicados opcionais de estado (RN05), categoria (RN13)
+   * e busca textual parcial case-insensitive (RN06), ordenando por data limite efetiva
+   * ascendente no banco e incluindo a contagem de movimentações (RN11).
    */
-  public async listActiveByConta(contaId: string, estado?: EstadoAlimento): Promise<FoodRecord[]> {
+  public async listActiveByConta(
+    contaId: string,
+    filters: ListActiveFoodsFilters = {},
+  ): Promise<FoodRecord[]> {
     const rows = await prisma.alimento.findMany({
       where: {
         contaId,
         quantidade: { gte: 1 },
-        ...(estado ? { estado } : {}),
+        ...(filters.estado ? { estado: filters.estado } : {}),
+        ...(filters.categoriaId ? { categoriaId: filters.categoriaId } : {}),
+        ...(filters.search ? { nome: { contains: filters.search, mode: 'insensitive' } } : {}),
       },
       include: {
         categoria: true,
