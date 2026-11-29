@@ -11,6 +11,7 @@ import {
 import type { FoodRecord, IFoodRepository } from './food.repository.js';
 import type {
   CategoryDto,
+  CorrectOpeningDateInput,
   CreateFoodInput,
   EstadoFiltro,
   FoodItemDto,
@@ -41,6 +42,11 @@ export interface CreateFoodResult {
 export interface OpenFoodResult {
   openedFood: FoodItemDto;
   remainingClosedFood: FoodItemDto | null;
+  serverDate: string;
+}
+
+export interface CorrectOpeningDateResult {
+  food: FoodItemDto;
   serverDate: string;
 }
 
@@ -303,6 +309,49 @@ export class FoodService {
     return {
       openedFood: this.toFoodItemDto(openedLot, serverDate),
       remainingClosedFood: this.toFoodItemDto(remainingClosedLot, serverDate),
+      serverDate,
+    };
+  }
+
+  public async correctOpeningDate(
+    contaId: string,
+    foodId: string,
+    input: CorrectOpeningDateInput,
+  ): Promise<CorrectOpeningDateResult> {
+    const serverDate = this.getServerDate();
+    const food = await this.foodRepository.findByIdAndConta(foodId, contaId);
+
+    if (!food || food.quantidade <= 0) {
+      throw new ResourceNotFoundError('Alimento não encontrado.', 'FOOD_NOT_FOUND');
+    }
+
+    if (food.estado !== 'ABERTO') {
+      throw new BusinessRuleError(
+        'Apenas alimentos abertos permitem correção da data de abertura.',
+        'FOOD_NOT_OPEN',
+        422,
+      );
+    }
+
+    this.validateCalendarDateOrThrow(input.dataAbertura, 'data de abertura');
+    this.calculator.validarDataAberturaNaoFutura(input.dataAbertura, serverDate);
+
+    const dataLimiteEfetiva = this.calculator.calcularDataLimiteEfetiva({
+      validadeOriginal: food.validadeOriginal,
+      estado: 'ABERTO',
+      dataAbertura: input.dataAbertura,
+      prazoAberturaDias: food.prazoAberturaDias,
+    });
+
+    const updatedFood = await this.foodRepository.updateOpeningDate({
+      contaId,
+      id: food.id,
+      dataAbertura: input.dataAbertura,
+      dataLimiteEfetiva,
+    });
+
+    return {
+      food: this.toFoodItemDto(updatedFood, serverDate),
       serverDate,
     };
   }

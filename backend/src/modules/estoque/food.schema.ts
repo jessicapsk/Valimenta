@@ -82,6 +82,12 @@ export const openFoodBodySchema = z.object({
     .min(1, INVALID_SHELF_LIFE_MESSAGE),
 });
 
+export const correctOpeningDateBodySchema = z.object({
+  dataAbertura: z
+    .string({ required_error: 'A data de abertura é obrigatória.' })
+    .regex(ISO_DATE_REGEX, 'A data de abertura deve estar no formato YYYY-MM-DD.'),
+});
+
 export const foodItemDtoSchema = z.object({
   id: z.string().uuid(),
   contaId: z.string().uuid(),
@@ -117,9 +123,15 @@ export const openFoodResponseSchema = z.object({
   serverDate: z.string().regex(ISO_DATE_REGEX),
 });
 
+export const correctOpeningDateResponseSchema = z.object({
+  food: foodItemDtoSchema,
+  serverDate: z.string().regex(ISO_DATE_REGEX),
+});
+
 export type CategoryDto = z.infer<typeof categoryDtoSchema>;
 export type ListFoodsQuery = z.infer<typeof listFoodsQuerySchema>;
 export type EstadoFiltro = ListFoodsQuery['estado'];
 export type CreateFoodInput = z.infer<typeof createFoodBodySchema>;
 export type OpenFoodInput = z.infer<typeof openFoodBodySchema>;
+export type CorrectOpeningDateInput = z.infer<typeof correctOpeningDateBodySchema>;
 export type FoodItemDto = z.infer<typeof foodItemDtoSchema>;
