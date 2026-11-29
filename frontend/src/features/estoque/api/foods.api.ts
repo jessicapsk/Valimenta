@@ -6,6 +6,7 @@ export type EstadoFiltro = 'TODOS' | EstadoAlimento;
 
 export interface FoodListFilters {
   estado?: EstadoFiltro;
+  categoriaId?: string;
   search?: string;
 }
 
@@ -112,6 +113,9 @@ export async function fetchFoods(
   const params = new URLSearchParams();
   if (filters.estado && filters.estado !== 'TODOS') {
     params.set('estado', filters.estado);
+  }
+  if (filters.categoriaId) {
+    params.set('categoriaId', filters.categoriaId);
   }
   const search = filters.search?.trim();
   if (search) {
