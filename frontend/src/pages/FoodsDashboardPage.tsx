@@ -1,5 +1,5 @@
 import { AlertCircle, Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../features/auth/api/auth.api.ts';
 import type {
   RegisterMovementInput,
@@ -22,12 +22,13 @@ import { OpenFoodModal } from '../features/estoque/components/OpenFoodModal.tsx'
 
 export interface FoodFilters {
   estado: EstadoFiltro;
+  search: string;
 }
 
 export interface FoodsDashboardPageProps {
   initialFoods?: FoodItemDTO[];
   initialServerDate?: string;
-  fetchFoodsFn?: (estado: EstadoFiltro) => Promise<ListFoodsResponse>;
+  fetchFoodsFn?: (filters: FoodFilters) => Promise<ListFoodsResponse>;
   openFoodFn?: (foodId: string, input: OpenFoodInput) => Promise<OpenFoodResponse>;
   fetchCategoriesFn?: () => Promise<ListCategoriesResponse>;
   registerMovementFn?: (
@@ -36,7 +37,10 @@ export interface FoodsDashboardPageProps {
   ) => Promise<RegisterMovementResponse>;
 }
 
-function getEmptyMessage(estado: EstadoFiltro): string {
+function getEmptyMessage({ estado, search }: FoodFilters): string {
+  if (search.trim()) {
+    return 'Nenhum alimento encontrado para o termo pesquisado.';
+  }
   if (estado === 'ABERTO') {
     return 'Não há alimentos abertos no momento.';
   }
@@ -47,9 +51,9 @@ function getEmptyMessage(estado: EstadoFiltro): string {
 }
 
 /**
- * Painel principal (US10/US11): exibe os alimentos ativos na ordem entregue pelo
- * servidor (RN11), com filtro de estado (RN05), badges acessíveis
- * (RN04, RN12, RNF03) e estados vazios contextuais.
+ * Painel principal (US10/US11/US12): exibe os alimentos ativos na ordem entregue
+ * pelo servidor (RN11), com filtro de estado (RN05), busca textual normalizada
+ * (RN06), badges acessíveis (RN04, RN12, RNF03) e estados vazios contextuais.
  */
 export function FoodsDashboardPage({
   initialFoods,
@@ -61,15 +65,20 @@ export function FoodsDashboardPage({
 }: FoodsDashboardPageProps) {
   const [foods, setFoods] = useState<FoodItemDTO[]>(initialFoods ?? []);
   const [serverDate, setServerDate] = useState<string>(initialServerDate);
-  const [filters, setFilters] = useState<FoodFilters>({ estado: 'TODOS' });
+  const [filters, setFilters] = useState<FoodFilters>({ estado: 'TODOS', search: '' });
   const [isLoading, setIsLoading] = useState<boolean>(initialFoods === undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [foodToOpen, setFoodToOpen] = useState<FoodItemDTO | null>(null);
   const [foodToMove, setFoodToMove] = useState<FoodItemDTO | null>(null);
 
-  const { estado } = filters;
-  const visibleFoods = foods.filter((food) => estado === 'TODOS' || food.estado === estado);
+  const { estado, search } = filters;
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleFoods = foods.filter(
+    (food) =>
+      (estado === 'TODOS' || food.estado === estado) &&
+      (!normalizedSearch || food.nome.toLowerCase().includes(normalizedSearch)),
+  );
 
   useEffect(() => {
     if (initialFoods !== undefined) {
@@ -80,7 +89,7 @@ export function FoodsDashboardPage({
     setIsLoading(true);
     setLoadError(null);
 
-    fetchFoodsFn(estado)
+    fetchFoodsFn(filters)
       .then((res) => {
         if (!isMounted) {
           return;
@@ -106,7 +115,15 @@ export function FoodsDashboardPage({
     return () => {
       isMounted = false;
     };
-  }, [initialFoods, fetchFoodsFn, estado]);
+  }, [initialFoods, fetchFoodsFn, filters.estado, filters.search]);
+
+  const handleEstadoChange = useCallback((nextEstado: EstadoFiltro) => {
+    setFilters((prev) => ({ ...prev, estado: nextEstado }));
+  }, []);
+
+  const handleSearchChange = useCallback((nextSearch: string) => {
+    setFilters((prev) => ({ ...prev, search: nextSearch }));
+  }, []);
 
   function handleCreateSuccess(createdFood: FoodItemDTO, nextServerDate: string): void {
     setServerDate(nextServerDate);
@@ -159,7 +176,9 @@ export function FoodsDashboardPage({
 
       <FoodFiltersBar
         estado={estado}
-        onEstadoChange={(nextEstado) => setFilters((prev) => ({ ...prev, estado: nextEstado }))}
+        search={search}
+        onEstadoChange={handleEstadoChange}
+        onSearchChange={handleSearchChange}
       />
 
       {loadError && (
@@ -181,8 +200,8 @@ export function FoodsDashboardPage({
           role="status"
           className="mt-6 w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center"
         >
-          <p className="text-sm text-slate-700">{getEmptyMessage(estado)}</p>
-          {estado === 'TODOS' && (
+          <p className="text-sm text-slate-700">{getEmptyMessage(filters)}</p>
+          {estado === 'TODOS' && !normalizedSearch && (
             <p className="mt-1 text-xs text-slate-500">
               Cadastre o primeiro alimento para acompanhar a validade.
             </p>
