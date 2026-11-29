@@ -2,6 +2,8 @@ import { ApiError } from '../../auth/api/auth.api.ts';
 
 export type EstadoAlimento = 'FECHADO' | 'ABERTO';
 
+export type EstadoFiltro = 'TODOS' | EstadoAlimento;
+
 export type SituacaoValidade = 'NORMAL' | 'PROXIMO_VENCIMENTO' | 'VENCE_HOJE' | 'VENCIDO';
 
 export interface CategoryDTO {
@@ -98,8 +100,12 @@ export async function fetchCategories(
   };
 }
 
-export async function fetchFoods(fetchImpl: typeof fetch = fetch): Promise<ListFoodsResponse> {
-  const response = await fetchImpl(`${API_BASE_URL}/api/foods`, {
+export async function fetchFoods(
+  estado: EstadoFiltro = 'TODOS',
+  fetchImpl: typeof fetch = fetch,
+): Promise<ListFoodsResponse> {
+  const queryString = estado === 'TODOS' ? '' : `?estado=${estado}`;
+  const response = await fetchImpl(`${API_BASE_URL}/api/foods${queryString}`, {
     method: 'GET',
     credentials: 'include',
   });

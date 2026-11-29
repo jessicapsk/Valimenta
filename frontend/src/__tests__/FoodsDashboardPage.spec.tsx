@@ -1,8 +1,10 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../features/auth/api/auth.api.ts';
 import {
   fetchFoods,
+  type EstadoAlimento,
+  type EstadoFiltro,
   type FoodItemDTO,
   type SituacaoValidade,
 } from '../features/estoque/api/foods.api.ts';
@@ -20,6 +22,7 @@ function buildFood(
   situacao: SituacaoValidade,
   dataLimiteEfetiva: string,
   diasRestantes: number,
+  estado: EstadoAlimento = 'FECHADO',
 ): FoodItemDTO {
   return {
     id: `00000000-0000-4000-8000-${nome.length.toString().padStart(12, '0')}`,
@@ -31,7 +34,7 @@ function buildFood(
       prazoPadraoDias: 7,
     },
     quantidade: 1,
-    estado: 'FECHADO',
+    estado,
     validadeOriginal: dataLimiteEfetiva,
     dataAbertura: null,
     prazoAberturaDias: null,
@@ -134,12 +137,136 @@ describe('FoodsDashboardPage, FoodCard & ValidityStatusBadge — US10 (Issue #39
       json: async () => ({ foods: [], serverDate: SERVER_DATE }),
     }));
 
-    const result = await fetchFoods(fetchMock as unknown as typeof fetch);
+    const result = await fetchFoods('TODOS', fetchMock as unknown as typeof fetch);
 
     expect(result.serverDate).toBe(SERVER_DATE);
     expect(fetchMock).toHaveBeenCalledWith('http://localhost:3333/api/foods', {
       method: 'GET',
       credentials: 'include',
     });
+  });
+
+  it('Cliente HTTP fetchFoods: deve enviar ?estado=ABERTO quando o filtro é aplicado', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ foods: [], serverDate: SERVER_DATE }),
+    }));
+
+    await fetchFoods('ABERTO', fetchMock as unknown as typeof fetch);
+
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:3333/api/foods?estado=ABERTO', {
+      method: 'GET',
+      credentials: 'include',
+    });
+  });
+});
+
+describe('Seletor de filtro por estado — US11 (Issue #41)', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const openedFood = buildFood('Iogurte Aberto', 'NORMAL', '2026-10-10', 2, 'ABERTO');
+  const closedFood = buildFood('Arroz Fechado', 'NORMAL', '2026-10-20', 12, 'FECHADO');
+
+  function buildFetchFoodsMock(): ReturnType<typeof vi.fn> {
+    return vi.fn(async (estado: EstadoFiltro) => ({
+      foods:
+        estado === 'ABERTO'
+          ? [openedFood]
+          : estado === 'FECHADO'
+            ? [closedFood]
+            : [closedFood, openedFood],
+      serverDate: SERVER_DATE,
+    }));
+  }
+
+  function getFoodNames(): string[] {
+    return screen
+      .getAllByRole('listitem')
+      .map((item) => within(item).getByText(/^(Arroz Fechado|Iogurte Aberto)$/).textContent);
+  }
+
+  it('Cenário 1 (US11 / RN05): deve filtrar ABERTO, atualizar aria-pressed e manter a ordenação do servidor', async () => {
+    const fetchFoodsMock = buildFetchFoodsMock();
+    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    const openedButton = screen.getByRole('button', { name: 'Aberto' });
+    fireEvent.click(openedButton);
+
+    await waitFor(() => {
+      expect(fetchFoodsMock).toHaveBeenLastCalledWith('ABERTO');
+      expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    });
+    expect(getFoodNames()).toEqual(['Iogurte Aberto']);
+    expect(openedButton.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Todos' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    expect(screen.getByRole('button', { name: 'Fechado' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+  });
+
+  it('Cenário 2 (US11 / RN05): deve filtrar FECHADO preservando a ordenação por validade', async () => {
+    const fetchFoodsMock = buildFetchFoodsMock();
+    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fechado' }));
+
+    await waitFor(() => {
+      expect(fetchFoodsMock).toHaveBeenLastCalledWith('FECHADO');
+      expect(getFoodNames()).toEqual(['Arroz Fechado']);
+    });
+  });
+
+  it('Cenário 3 (US11): deve restaurar o conjunto completo ao selecionar Todos', async () => {
+    const fetchFoodsMock = buildFetchFoodsMock();
+    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aberto' }));
+    await waitFor(() => {
+      expect(fetchFoodsMock).toHaveBeenLastCalledWith('ABERTO');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
+    await waitFor(() => {
+      expect(fetchFoodsMock).toHaveBeenLastCalledWith('TODOS');
+      expect(getFoodNames()).toEqual(['Arroz Fechado', 'Iogurte Aberto']);
+    });
+    expect(screen.getByRole('button', { name: 'Todos' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('Cenário 4 (US11): deve exibir mensagem neutra contextual quando o filtro não possui resultados', async () => {
+    const fetchFoodsMock = vi.fn(async (estado: EstadoFiltro) => ({
+      foods: estado === 'ABERTO' ? [] : [closedFood],
+      serverDate: SERVER_DATE,
+    }));
+    render(<FoodsDashboardPage fetchFoodsFn={fetchFoodsMock} />);
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aberto' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Não há alimentos abertos no momento.')).toBeDefined();
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Nenhum alimento cadastrado no momento.')).toBeNull();
   });
 });

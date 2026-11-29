@@ -8,6 +8,7 @@ import type {
 import { RegisterMovementModal } from '../features/baixas/components/RegisterMovementModal.tsx';
 import {
   fetchFoods,
+  type EstadoFiltro,
   type FoodItemDTO,
   type ListCategoriesResponse,
   type ListFoodsResponse,
@@ -16,12 +17,17 @@ import {
 } from '../features/estoque/api/foods.api.ts';
 import { CreateFoodModal } from '../features/estoque/components/CreateFoodModal.tsx';
 import { FoodCard } from '../features/estoque/components/FoodCard.tsx';
+import { FoodFiltersBar } from '../features/estoque/components/FoodFiltersBar.tsx';
 import { OpenFoodModal } from '../features/estoque/components/OpenFoodModal.tsx';
+
+export interface FoodFilters {
+  estado: EstadoFiltro;
+}
 
 export interface FoodsDashboardPageProps {
   initialFoods?: FoodItemDTO[];
   initialServerDate?: string;
-  fetchFoodsFn?: () => Promise<ListFoodsResponse>;
+  fetchFoodsFn?: (estado: EstadoFiltro) => Promise<ListFoodsResponse>;
   openFoodFn?: (foodId: string, input: OpenFoodInput) => Promise<OpenFoodResponse>;
   fetchCategoriesFn?: () => Promise<ListCategoriesResponse>;
   registerMovementFn?: (
@@ -30,9 +36,20 @@ export interface FoodsDashboardPageProps {
   ) => Promise<RegisterMovementResponse>;
 }
 
+function getEmptyMessage(estado: EstadoFiltro): string {
+  if (estado === 'ABERTO') {
+    return 'Não há alimentos abertos no momento.';
+  }
+  if (estado === 'FECHADO') {
+    return 'Não há alimentos fechados no momento.';
+  }
+  return 'Nenhum alimento cadastrado no momento.';
+}
+
 /**
- * Painel principal (US10): exibe os alimentos ativos na ordem entregue pelo servidor
- * (RN11), com badges acessíveis (RN04, RN12, RNF03) e estado vazio amigável.
+ * Painel principal (US10/US11): exibe os alimentos ativos na ordem entregue pelo
+ * servidor (RN11), com filtro de estado (RN05), badges acessíveis
+ * (RN04, RN12, RNF03) e estados vazios contextuais.
  */
 export function FoodsDashboardPage({
   initialFoods,
@@ -44,11 +61,15 @@ export function FoodsDashboardPage({
 }: FoodsDashboardPageProps) {
   const [foods, setFoods] = useState<FoodItemDTO[]>(initialFoods ?? []);
   const [serverDate, setServerDate] = useState<string>(initialServerDate);
+  const [filters, setFilters] = useState<FoodFilters>({ estado: 'TODOS' });
   const [isLoading, setIsLoading] = useState<boolean>(initialFoods === undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [foodToOpen, setFoodToOpen] = useState<FoodItemDTO | null>(null);
   const [foodToMove, setFoodToMove] = useState<FoodItemDTO | null>(null);
+
+  const { estado } = filters;
+  const visibleFoods = foods.filter((food) => estado === 'TODOS' || food.estado === estado);
 
   useEffect(() => {
     if (initialFoods !== undefined) {
@@ -56,7 +77,10 @@ export function FoodsDashboardPage({
     }
 
     let isMounted = true;
-    fetchFoodsFn()
+    setIsLoading(true);
+    setLoadError(null);
+
+    fetchFoodsFn(estado)
       .then((res) => {
         if (!isMounted) {
           return;
@@ -68,6 +92,7 @@ export function FoodsDashboardPage({
         if (!isMounted) {
           return;
         }
+        setFoods([]);
         setLoadError(
           err instanceof ApiError ? err.message : 'Não foi possível carregar os alimentos.',
         );
@@ -81,7 +106,7 @@ export function FoodsDashboardPage({
     return () => {
       isMounted = false;
     };
-  }, [initialFoods, fetchFoodsFn]);
+  }, [initialFoods, fetchFoodsFn, estado]);
 
   function handleCreateSuccess(createdFood: FoodItemDTO, nextServerDate: string): void {
     setServerDate(nextServerDate);
@@ -132,6 +157,11 @@ export function FoodsDashboardPage({
         </button>
       </div>
 
+      <FoodFiltersBar
+        estado={estado}
+        onEstadoChange={(nextEstado) => setFilters((prev) => ({ ...prev, estado: nextEstado }))}
+      />
+
       {loadError && (
         <div
           role="alert"
@@ -146,19 +176,21 @@ export function FoodsDashboardPage({
         <p role="status" className="mt-6 text-sm text-slate-600">
           Carregando alimentos...
         </p>
-      ) : foods.length === 0 && !loadError ? (
+      ) : visibleFoods.length === 0 && !loadError ? (
         <div
           role="status"
           className="mt-6 w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center"
         >
-          <p className="text-sm text-slate-700">Nenhum alimento cadastrado no momento.</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Cadastre o primeiro alimento para acompanhar a validade.
-          </p>
+          <p className="text-sm text-slate-700">{getEmptyMessage(estado)}</p>
+          {estado === 'TODOS' && (
+            <p className="mt-1 text-xs text-slate-500">
+              Cadastre o primeiro alimento para acompanhar a validade.
+            </p>
+          )}
         </div>
       ) : (
         <ul className="mt-6 w-full space-y-2">
-          {foods.map((item) => (
+          {visibleFoods.map((item) => (
             <FoodCard
               key={item.id}
               food={item}
