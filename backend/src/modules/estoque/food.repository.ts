@@ -19,6 +19,7 @@ export interface FoodRecord {
   dataAbertura: string | null;
   prazoAberturaDias: number | null;
   dataLimiteEfetiva: string;
+  possuiMovimentacoes?: boolean;
   criadoEm: Date;
   atualizadoEm: Date;
   categoria: CategoryRecord;
@@ -81,6 +82,7 @@ export interface SplitAndOpenFoodLotResult {
 export interface IFoodRepository {
   listCategories(): Promise<CategoryRecord[]>;
   findCategoryById(id: string): Promise<CategoryRecord | null>;
+  listActiveByConta(contaId: string): Promise<FoodRecord[]>;
   findByIdAndConta(id: string, contaId: string): Promise<FoodRecord | null>;
   findMatchingActiveLot(params: FindMatchingFoodLotParams): Promise<FoodRecord | null>;
   createLot(params: CreateFoodLotParams): Promise<FoodRecord>;
@@ -113,6 +115,7 @@ function mapPrismaAlimentoToFoodRecord(record: {
   criadoEm: Date;
   atualizadoEm: Date;
   categoria: CategoryRecord;
+  _count?: { movimentacoes: number };
 }): FoodRecord {
   return {
     id: record.id,
@@ -125,6 +128,7 @@ function mapPrismaAlimentoToFoodRecord(record: {
     dataAbertura: record.dataAbertura ? toPureDate(record.dataAbertura) : null,
     prazoAberturaDias: record.prazoAberturaDias,
     dataLimiteEfetiva: toPureDate(record.dataLimiteEfetiva),
+    possuiMovimentacoes: (record._count?.movimentacoes ?? 0) > 0,
     criadoEm: record.criadoEm,
     atualizadoEm: record.atualizadoEm,
     categoria: {
@@ -158,6 +162,30 @@ export class PrismaFoodRepository implements IFoodRepository {
     });
   }
 
+  /**
+   * Consulta alimentos ativos (`quantidade >= 1`) pertencentes exclusivamente à conta (RN17),
+   * ordenando por data limite efetiva ascendente no banco e incluindo a contagem de movimentações.
+   */
+  public async listActiveByConta(contaId: string): Promise<FoodRecord[]> {
+    const rows = await prisma.alimento.findMany({
+      where: {
+        contaId,
+        quantidade: { gte: 1 },
+      },
+      include: {
+        categoria: true,
+        _count: {
+          select: {
+            movimentacoes: true,
+          },
+        },
+      },
+      orderBy: [{ dataLimiteEfetiva: 'asc' }, { nome: 'asc' }],
+    });
+
+    return rows.map(mapPrismaAlimentoToFoodRecord);
+  }
+
   public async findByIdAndConta(id: string, contaId: string): Promise<FoodRecord | null> {
     const found = await prisma.alimento.findFirst({
       where: {
@@ -166,6 +194,11 @@ export class PrismaFoodRepository implements IFoodRepository {
       },
       include: {
         categoria: true,
+        _count: {
+          select: {
+            movimentacoes: true,
+          },
+        },
       },
     });
 
@@ -176,11 +209,6 @@ export class PrismaFoodRepository implements IFoodRepository {
     return mapPrismaAlimentoToFoodRecord(found);
   }
 
-  /**
-   * Busca um lote ativo (quantidade > 0) na mesma conta (RN17) que compartilhe
-   * nome normalizado case-insensitive (RN06), categoria, estado, validade original,
-   * data de abertura e data limite efetiva (RN07).
-   */
   public async findMatchingActiveLot(
     params: FindMatchingFoodLotParams,
   ): Promise<FoodRecord | null> {
@@ -200,6 +228,11 @@ export class PrismaFoodRepository implements IFoodRepository {
       },
       include: {
         categoria: true,
+        _count: {
+          select: {
+            movimentacoes: true,
+          },
+        },
       },
     });
 
@@ -244,6 +277,11 @@ export class PrismaFoodRepository implements IFoodRepository {
       },
       include: {
         categoria: true,
+        _count: {
+          select: {
+            movimentacoes: true,
+          },
+        },
       },
     });
 
@@ -264,16 +302,17 @@ export class PrismaFoodRepository implements IFoodRepository {
       },
       include: {
         categoria: true,
+        _count: {
+          select: {
+            movimentacoes: true,
+          },
+        },
       },
     });
 
     return mapPrismaAlimentoToFoodRecord(updated);
   }
 
-  /**
-   * Executa a partição física e atômica de um lote fechado em abertura parcial
-   * dentro de `prisma.$transaction` (RN08, RN17, RNF05).
-   */
   public async splitAndOpenLotAtomically(
     params: SplitAndOpenFoodLotParams,
   ): Promise<SplitAndOpenFoodLotResult> {
@@ -288,6 +327,11 @@ export class PrismaFoodRepository implements IFoodRepository {
         },
         include: {
           categoria: true,
+          _count: {
+            select: {
+              movimentacoes: true,
+            },
+          },
         },
       });
 

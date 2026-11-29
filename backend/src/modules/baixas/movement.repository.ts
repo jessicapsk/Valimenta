@@ -107,6 +107,7 @@ export class PrismaMovementRepository implements IMovementRepository {
             : null,
           prazoAberturaDias: updatedAlimento.prazoAberturaDias,
           dataLimiteEfetiva: toPureDate(updatedAlimento.dataLimiteEfetiva),
+          possuiMovimentacoes: true,
           criadoEm: updatedAlimento.criadoEm,
           atualizadoEm: updatedAlimento.atualizadoEm,
           categoria: {
