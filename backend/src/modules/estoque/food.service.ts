@@ -16,6 +16,11 @@ export interface ListCategoriesResult {
   serverDate: string;
 }
 
+export interface ListActiveFoodsResult {
+  foods: FoodItemDto[];
+  serverDate: string;
+}
+
 export interface CreateFoodResult {
   food: FoodItemDto;
   serverDate: string;
@@ -85,8 +90,31 @@ export class FoodService {
       situacao: avaliacao.situacao,
       diasRestantes: avaliacao.diasRestantes,
       emAlerta: avaliacao.emAlerta,
+      possuiMovimentacoes: record.possuiMovimentacoes ?? false,
       criadoEm: record.criadoEm.toISOString(),
       atualizadoEm: record.atualizadoEm.toISOString(),
+    };
+  }
+
+  /**
+   * Lista alimentos ativos (`quantidade >= 1`) da conta autenticada (RN17),
+   * ordenados pela menor data limite efetiva com desempate alfabético case-insensitive (RN11)
+   * e classificados dinamicamente com base na data oficial do servidor (RN04, RN12, RN16).
+   */
+  public async listActiveFoods(contaId: string): Promise<ListActiveFoodsResult> {
+    const serverDate = this.getServerDate();
+    const activeRecords = await this.foodRepository.listActiveByConta(contaId);
+
+    const sortedRecords = [...activeRecords].sort((a, b) => {
+      if (a.dataLimiteEfetiva !== b.dataLimiteEfetiva) {
+        return a.dataLimiteEfetiva < b.dataLimiteEfetiva ? -1 : 1;
+      }
+      return a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' });
+    });
+
+    return {
+      foods: sortedRecords.map((record) => this.toFoodItemDto(record, serverDate)),
+      serverDate,
     };
   }
 

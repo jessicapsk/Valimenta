@@ -75,6 +75,7 @@ export class MovementService {
       situacao: avaliacao.situacao,
       diasRestantes: avaliacao.diasRestantes,
       emAlerta: avaliacao.emAlerta,
+      possuiMovimentacoes: true,
       criadoEm: record.criadoEm.toISOString(),
       atualizadoEm: record.atualizadoEm.toISOString(),
     };

@@ -90,8 +90,14 @@ export const foodItemDtoSchema = z.object({
   situacao: z.enum(['NORMAL', 'PROXIMO_VENCIMENTO', 'VENCE_HOJE', 'VENCIDO']),
   diasRestantes: z.number().int(),
   emAlerta: z.boolean(),
+  possuiMovimentacoes: z.boolean(),
   criadoEm: z.string(),
   atualizadoEm: z.string(),
+});
+
+export const listFoodsResponseSchema = z.object({
+  foods: z.array(foodItemDtoSchema),
+  serverDate: z.string().regex(ISO_DATE_REGEX),
 });
 
 export const createFoodResponseSchema = z.object({

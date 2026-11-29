@@ -67,6 +67,10 @@ class InMemoryFoodRepository implements IFoodRepository {
     return this.categories.find((c) => c.id === id) ?? null;
   }
 
+  public async listActiveByConta(contaId: string): Promise<FoodRecord[]> {
+    return [...this.foods.values()].filter((f) => f.contaId === contaId && f.quantidade >= 1);
+  }
+
   public async findByIdAndConta(id: string, contaId: string): Promise<FoodRecord | null> {
     const found = this.foods.get(id);
     if (!found || found.contaId !== contaId) {
