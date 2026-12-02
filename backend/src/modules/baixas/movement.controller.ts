@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { MethodNotAllowedError } from '../../shared/domain/errors.js';
+import { errorResponseSchema } from '../../shared/http/error.schema.js';
 import { requireAuth } from '../../shared/http/middlewares/require-auth.js';
+import { OPENAPI_SECURITY_SCHEME } from '../../shared/http/openapi.js';
 import {
   movementFoodIdParamsSchema,
   registerMovementBodySchema,
@@ -25,10 +27,18 @@ export async function movementRoutes(
     {
       preHandler: [requireAuth],
       schema: {
+        tags: ['Movimentações'],
+        summary: 'Registrar baixa de alimento',
+        description:
+          'Registra uma baixa por CONSUMO ou DESCARTE (US14). Decrementa o saldo e grava a movimentação imutável com snapshots de nome e categoria na mesma transação (RN09, RN20, RN21, RNF05).',
+        security: [{ [OPENAPI_SECURITY_SCHEME]: [] }],
         params: movementFoodIdParamsSchema,
         body: registerMovementBodySchema,
         response: {
           201: registerMovementResponseSchema,
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+          404: errorResponseSchema,
         },
       },
     },
@@ -48,6 +58,17 @@ export async function movementRoutes(
       method,
       url: '/api/movements/:id',
       preHandler: [requireAuth],
+      schema: {
+        tags: ['Movimentações'],
+        summary: 'Método não permitido no histórico',
+        description:
+          'O histórico de movimentações é estritamente imutável e somente leitura (RN20, US15): PUT, PATCH e DELETE retornam HTTP 405.',
+        security: [{ [OPENAPI_SECURITY_SCHEME]: [] }],
+        response: {
+          401: errorResponseSchema,
+          405: errorResponseSchema,
+        },
+      },
       handler: async () => {
         throw new MethodNotAllowedError();
       },

@@ -16,6 +16,10 @@ export async function healthRoutes(app: FastifyInstance) {
     '/api/health',
     {
       schema: {
+        tags: ['Saúde'],
+        summary: 'Verificar status do serviço',
+        description:
+          'Retorna o status do serviço e a data de referência oficial do servidor (RN16). Endpoint público.',
         response: {
           200: healthResponseSchema,
         },

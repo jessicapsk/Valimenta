@@ -2,7 +2,13 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
-import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import {
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+} from 'fastify-type-provider-zod';
 import { parseEnv, type EnvConfig } from './config/env.js';
 import {
   PrismaAccountRepository,
@@ -23,6 +29,7 @@ import { PrismaFoodRepository, type IFoodRepository } from './modules/estoque/fo
 import { FoodService } from './modules/estoque/food.service.js';
 import { globalErrorHandler } from './shared/http/error-handler.js';
 import { healthRoutes } from './shared/http/health.controller.js';
+import { openApiDocument } from './shared/http/openapi.js';
 
 export interface BuildAppOptions {
   env?: Partial<EnvConfig>;
@@ -52,6 +59,11 @@ export async function buildApp(
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   app.setErrorHandler(globalErrorHandler);
+
+  await app.register(swagger, {
+    openapi: openApiDocument,
+    transform: jsonSchemaTransform,
+  });
 
   await app.register(cors, {
     origin: env.FRONTEND_ORIGIN,
@@ -92,6 +104,17 @@ export async function buildApp(
   await app.register(authRoutes, { authService, sessionManager });
   await app.register(foodRoutes, { foodService });
   await app.register(movementRoutes, { movementService });
+
+  if (env.NODE_ENV !== 'test') {
+    await app.register(swaggerUi, {
+      routePrefix: '/docs',
+      uiConfig: {
+        docExpansion: 'list',
+        deepLinking: true,
+      },
+      staticCSP: true,
+    });
+  }
 
   return app;
 }
