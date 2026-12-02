@@ -41,7 +41,7 @@ export function FoodFiltersBar({
               type="button"
               aria-pressed={isSelected}
               onClick={() => onEstadoChange(value)}
-              className={`inline-flex items-center rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 ${
+              className={`inline-flex cursor-pointer items-center rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 ${
                 isSelected
                   ? 'border-emerald-700 bg-emerald-700 text-white'
                   : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'

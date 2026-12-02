@@ -48,7 +48,7 @@ describe('RegisterPage & RegisterForm — US01 Criar Conta (Issue #26)', () => {
     fireEvent.change(screen.getByLabelText(/e-mail/i), {
       target: { value: '  Novo@Valimenta.com ' },
     });
-    fireEvent.change(screen.getByLabelText(/senha/i), {
+    fireEvent.change(screen.getByLabelText(/^senha$/i), {
       target: { value: 'senhaSegura123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /criar conta/i }));
@@ -76,7 +76,7 @@ describe('RegisterPage & RegisterForm — US01 Criar Conta (Issue #26)', () => {
     fireEvent.change(screen.getByLabelText(/e-mail/i), {
       target: { value: 'usuario@teste.com' },
     });
-    fireEvent.change(screen.getByLabelText(/senha/i), {
+    fireEvent.change(screen.getByLabelText(/^senha$/i), {
       target: { value: 'senhaSegura123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /criar conta/i }));
@@ -94,7 +94,7 @@ describe('RegisterPage & RegisterForm — US01 Criar Conta (Issue #26)', () => {
     fireEvent.change(screen.getByLabelText(/e-mail/i), {
       target: { value: 'email-invalido' },
     });
-    fireEvent.change(screen.getByLabelText(/senha/i), {
+    fireEvent.change(screen.getByLabelText(/^senha$/i), {
       target: { value: 'senhaSegura123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /criar conta/i }));
@@ -110,13 +110,32 @@ describe('RegisterPage & RegisterForm — US01 Criar Conta (Issue #26)', () => {
     fireEvent.change(screen.getByLabelText(/e-mail/i), {
       target: { value: 'valido@teste.com' },
     });
-    fireEvent.change(screen.getByLabelText(/senha/i), {
+    fireEvent.change(screen.getByLabelText(/^senha$/i), {
       target: { value: '1234567' },
     });
     fireEvent.click(screen.getByRole('button', { name: /criar conta/i }));
 
     expect(registerMock).not.toHaveBeenCalled();
     expect(screen.getByText('A senha deve conter no mínimo 8 caracteres.')).toBeDefined();
+  });
+
+  it('deve alternar a visibilidade da senha e destacar a dica ao atingir 8 caracteres (RNF03)', () => {
+    renderRegisterFlow();
+
+    const senhaInput = screen.getByLabelText(/^senha$/i) as HTMLInputElement;
+    expect(senhaInput.type).toBe('password');
+    expect(screen.queryByText(/RN19/)).toBeNull();
+    expect(screen.getByText('Use ao menos 8 caracteres.')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: /mostrar senha/i }));
+    expect(senhaInput.type).toBe('text');
+
+    fireEvent.click(screen.getByRole('button', { name: /ocultar senha/i }));
+    expect(senhaInput.type).toBe('password');
+
+    fireEvent.change(senhaInput, { target: { value: '12345678' } });
+    const hintIcon = screen.getByText('Use ao menos 8 caracteres.').previousElementSibling;
+    expect(hintIcon?.getAttribute('class')).toContain('text-emerald-600');
   });
 
   it('registerAccount deve enviar requisição POST com credentials: "include" para receber o cookie HttpOnly', async () => {

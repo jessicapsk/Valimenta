@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { Logo } from '../components/Logo.tsx';
 import { RegisterForm } from '../features/auth/components/RegisterForm.tsx';
 import { useAuth } from '../features/auth/context/AuthContext.tsx';
 import type { PublicAccountDTO, RegisterAccountInput } from '../features/auth/api/auth.api.ts';
@@ -20,10 +21,10 @@ export function RegisterPage({ onAccountCreated, registerFn }: RegisterPageProps
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col items-center justify-center px-4 py-8">
-      <div className="mb-6 text-center">
-        <h1 className="text-2xl font-bold text-slate-900">Criar conta no Valimenta</h1>
-        <p className="mt-1.5 text-sm text-slate-600">
-          Gerencie a validade dos seus alimentos em um espaço privado e seguro
+      <div className="flex flex-col items-center text-center">
+        <Logo size="xl" to="/" className="mb-3" />
+        <p className="mx-auto mb-6 max-w-sm text-center text-sm text-slate-600 sm:text-base">
+          Evite desperdícios e acompanhe a validade da sua despensa
         </p>
       </div>
 
@@ -33,7 +34,7 @@ export function RegisterPage({ onAccountCreated, registerFn }: RegisterPageProps
         Já possui uma conta?{' '}
         <Link
           to="/login"
-          className="font-semibold text-emerald-700 underline hover:text-emerald-800"
+          className="cursor-pointer font-semibold text-emerald-700 underline hover:text-emerald-800"
         >
           Fazer login
         </Link>

@@ -47,14 +47,14 @@ export function FoodSearchInput({
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-28 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2"
-          placeholder="Pesquisar alimento por nome"
+          placeholder="Pesquisar alimento..."
         />
         {draft.length > 0 && (
           <button
             type="button"
             aria-label="Limpar pesquisa"
             onClick={handleClear}
-            className="absolute right-2 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2"
+            className="absolute right-2 top-1/2 inline-flex -translate-y-1/2 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Limpar pesquisa</span>

@@ -78,7 +78,7 @@ describe('AppHeader & AuthContext.logout — US04 Fazer Logout (Issue #30)', () 
     });
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /entrar no valimenta/i })).toBeDefined();
+      expect(screen.getByText(/evite desperdícios/i)).toBeDefined();
     });
 
     // Verifica que nenhum dado da conta anterior permanece renderizado na tela (RN17)
@@ -96,14 +96,14 @@ describe('AppHeader & AuthContext.logout — US04 Fazer Logout (Issue #30)', () 
     fireEvent.click(screen.getByRole('button', { name: /sair/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /entrar no valimenta/i })).toBeDefined();
+      expect(screen.getByText(/evite desperdícios/i)).toBeDefined();
     });
 
     // Tenta navegar novamente para a rota protegida /alimentos após o logout
     fireEvent.click(screen.getByRole('button', { name: /simular voltar para alimentos/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /entrar no valimenta/i })).toBeDefined();
+      expect(screen.getByText(/evite desperdícios/i)).toBeDefined();
     });
     expect(screen.queryByText('Item privado da conta: Leite Integral')).toBeNull();
   });

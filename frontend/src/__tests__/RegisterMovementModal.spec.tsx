@@ -97,7 +97,7 @@ describe('RegisterMovementModal & Listagem — US14 Registrar Consumo ou Descart
 
     fireEvent.click(screen.getByRole('button', { name: /registrar baixa de maçã gala/i }));
 
-    fireEvent.change(screen.getByLabelText(/quantidade/i), {
+    fireEvent.change(screen.getByLabelText(/^quantidade/i), {
       target: { value: '2' },
     });
 
@@ -111,7 +111,7 @@ describe('RegisterMovementModal & Listagem — US14 Registrar Consumo ou Descart
     });
 
     await waitFor(() => {
-      expect(screen.getByText(/• Qtd: 1 • Fechado/i)).toBeDefined();
+      expect(screen.getByText(/Qtd: 1 • Fechado/i)).toBeDefined();
     });
   });
 
@@ -128,7 +128,11 @@ describe('RegisterMovementModal & Listagem — US14 Registrar Consumo ou Descart
       />,
     );
 
-    fireEvent.click(screen.getByLabelText(/descarte/i));
+    // VENCIDO: Descarte já vem selecionado por padrão (proteção contra cliques rápidos)
+    expect((screen.getByLabelText(/^descarte$/i) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(/queijo minas \(2 disponíveis\)/i)).toBeDefined();
+
+    fireEvent.click(screen.getByLabelText(/^descarte$/i));
 
     const motivoSelect = screen.getByLabelText(/motivo do descarte/i) as HTMLSelectElement;
     expect(motivoSelect.value).toBe('VENCIMENTO');
@@ -158,7 +162,7 @@ describe('RegisterMovementModal & Listagem — US14 Registrar Consumo ou Descart
     );
 
     // Cenário 5: Quantidade 4 quando há 3
-    fireEvent.change(screen.getByLabelText(/quantidade/i), {
+    fireEvent.change(screen.getByLabelText(/^quantidade/i), {
       target: { value: '4' },
     });
     fireEvent.click(screen.getByRole('button', { name: /confirmar baixa/i }));
@@ -167,10 +171,10 @@ describe('RegisterMovementModal & Listagem — US14 Registrar Consumo ou Descart
     );
 
     // Corrige quantidade e escolhe Descarte -> Outro sem descrição (Cenário 3)
-    fireEvent.change(screen.getByLabelText(/quantidade/i), {
+    fireEvent.change(screen.getByLabelText(/^quantidade/i), {
       target: { value: '1' },
     });
-    fireEvent.click(screen.getByLabelText(/descarte/i));
+    fireEvent.click(screen.getByLabelText(/^descarte$/i));
 
     const motivoSelect = screen.getByLabelText(/motivo do descarte/i) as HTMLSelectElement;
     // Alimento NORMAL não pré-seleciona VENCIMENTO
@@ -216,8 +220,8 @@ describe('RegisterMovementModal & Listagem — US14 Registrar Consumo ou Descart
     expect(screen.getByText('Queijo Minas')).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: /registrar baixa de queijo minas/i }));
-    fireEvent.click(screen.getByLabelText(/descarte/i));
-    fireEvent.change(screen.getByLabelText(/quantidade/i), {
+    fireEvent.click(screen.getByLabelText(/^descarte$/i));
+    fireEvent.change(screen.getByLabelText(/^quantidade/i), {
       target: { value: '2' },
     });
 

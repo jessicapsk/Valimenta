@@ -50,9 +50,10 @@ export function RegisterMovementModal({
     if (!food) {
       return;
     }
-    setTipo('CONSUMO');
+    const isExpired = food.situacao === 'VENCIDO';
+    setTipo(isExpired ? 'DESCARTE' : 'CONSUMO');
     setQuantidadeRaw('1');
-    setMotivoDescarte('');
+    setMotivoDescarte(isExpired ? 'VENCIMENTO' : '');
     setDescricaoOutro('');
     setErrorMessage(null);
   }, [food]);
@@ -77,6 +78,13 @@ export function RegisterMovementModal({
       setMotivoDescarte('');
       setDescricaoOutro('');
     }
+  }
+
+  function adjustQuantity(delta: number): void {
+    const parsed = Number.parseInt(quantidadeRaw, 10);
+    const base = Number.isNaN(parsed) ? 1 : parsed;
+    const next = Math.min(currentFood.quantidade, Math.max(1, base + delta));
+    setQuantidadeRaw(String(next));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -161,14 +169,15 @@ export function RegisterMovementModal({
               Registrar Baixa
             </h2>
             <p className="mt-0.5 text-sm text-slate-600">
-              {currentFood.nome} ({currentFood.quantidade} disponível(is))
+              {currentFood.nome} ({currentFood.quantidade}{' '}
+              {currentFood.quantidade === 1 ? 'disponível' : 'disponíveis'})
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar modal de baixa"
-            className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            className="cursor-pointer rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -206,7 +215,7 @@ export function RegisterMovementModal({
                   value="CONSUMO"
                   checked={tipo === 'CONSUMO'}
                   onChange={() => handleChangeTipo('CONSUMO')}
-                  className="h-4 w-4 text-emerald-700 focus:ring-emerald-600"
+                  className="h-4 w-4 accent-emerald-700 focus:ring-emerald-600"
                 />
                 <Utensils className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Consumo</span>
@@ -216,7 +225,7 @@ export function RegisterMovementModal({
                 htmlFor="movement-tipo-descarte"
                 className={`flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm font-semibold transition-colors ${
                   tipo === 'DESCARTE'
-                    ? 'border-amber-600 bg-amber-50 text-amber-900'
+                    ? 'border-red-600 bg-red-50 text-red-900'
                     : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
@@ -227,7 +236,7 @@ export function RegisterMovementModal({
                   value="DESCARTE"
                   checked={tipo === 'DESCARTE'}
                   onChange={() => handleChangeTipo('DESCARTE')}
-                  className="h-4 w-4 text-amber-700 focus:ring-amber-600"
+                  className="h-4 w-4 accent-emerald-700 focus:ring-emerald-600"
                 />
                 <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Descarte</span>
@@ -242,18 +251,41 @@ export function RegisterMovementModal({
             >
               Quantidade <span aria-hidden="true">*</span>
             </label>
-            <input
-              id="movement-quantidade"
-              name="quantidade"
-              type="number"
-              step="1"
-              min="1"
-              max={currentFood.quantidade}
-              required
-              value={quantidadeRaw}
-              onChange={(e) => setQuantidadeRaw(e.target.value)}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            />
+            <div className="mt-1 flex items-stretch rounded-lg border border-slate-300 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600">
+              <button
+                type="button"
+                onClick={() => adjustQuantity(-1)}
+                disabled={currentFood.quantidade === 1 || Number(quantidadeRaw) <= 1}
+                aria-label="Diminuir quantidade"
+                className="inline-flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-l-lg border-r border-slate-300 bg-slate-50 text-lg font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                −
+              </button>
+              <input
+                id="movement-quantidade"
+                name="quantidade"
+                type="number"
+                step="1"
+                min="1"
+                max={currentFood.quantidade}
+                required
+                value={quantidadeRaw}
+                onChange={(e) => setQuantidadeRaw(e.target.value)}
+                disabled={currentFood.quantidade === 1}
+                className="block w-full border-0 bg-white px-3 py-2 text-center text-sm text-slate-900 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500"
+              />
+              <button
+                type="button"
+                onClick={() => adjustQuantity(1)}
+                disabled={
+                  currentFood.quantidade === 1 || Number(quantidadeRaw) >= currentFood.quantidade
+                }
+                aria-label="Aumentar quantidade"
+                className="inline-flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-r-lg border-l border-slate-300 bg-slate-50 text-lg font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                +
+              </button>
+            </div>
           </div>
 
           {tipo === 'DESCARTE' && (
@@ -310,14 +342,14 @@ export function RegisterMovementModal({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2"
+              className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span>{isSubmitting ? 'Registrando...' : 'Confirmar baixa'}</span>

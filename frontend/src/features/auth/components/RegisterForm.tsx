@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, UserPlus } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, UserPlus } from 'lucide-react';
 import {
   ApiError,
   registerAccount,
@@ -17,6 +17,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function RegisterForm({ onSuccess, registerFn = registerAccount }: RegisterFormProps) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [senhaError, setSenhaError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -123,25 +124,47 @@ export function RegisterForm({ onSuccess, registerFn = registerAccount }: Regist
         <label htmlFor="register-password" className="block text-sm font-medium text-slate-800">
           Senha
         </label>
-        <input
-          id="register-password"
-          name="senha"
-          type="password"
-          autoComplete="new-password"
-          required
-          value={senha}
-          onChange={(e) => {
-            setSenha(e.target.value);
-            if (senhaError) setSenhaError(null);
-          }}
-          aria-invalid={senhaError ? 'true' : 'false'}
-          aria-describedby="register-password-hint register-password-error"
-          placeholder="Mínimo de 8 caracteres"
-          className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 focus:outline-none"
-        />
+        <div className="relative">
+          <input
+            id="register-password"
+            name="senha"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            required
+            value={senha}
+            onChange={(e) => {
+              setSenha(e.target.value);
+              if (senhaError) setSenhaError(null);
+            }}
+            aria-invalid={senhaError ? 'true' : 'false'}
+            aria-describedby="register-password-hint register-password-error"
+            placeholder="Mínimo de 8 caracteres"
+            className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 pr-10 text-sm text-slate-900 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((visible) => !visible)}
+            aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+            aria-pressed={showPassword}
+            className="absolute inset-y-0 right-0 flex cursor-pointer items-center px-3 text-slate-500 transition-colors hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          >
+            {showPassword ? (
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
         <p id="register-password-hint" className="flex items-center gap-1 text-xs text-slate-600">
-          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-          <span>Use ao menos 8 caracteres (RN19).</span>
+          <CheckCircle2
+            className={`h-3.5 w-3.5 shrink-0 transition-colors ${
+              senha.length >= 8 ? 'text-emerald-600' : 'text-slate-500'
+            }`}
+            aria-hidden="true"
+          />
+          <span className={senha.length >= 8 ? 'text-emerald-600' : undefined}>
+            Use ao menos 8 caracteres.
+          </span>
         </p>
         {senhaError && (
           <p
@@ -158,7 +181,7 @@ export function RegisterForm({ onSuccess, registerFn = registerAccount }: Regist
       <button
         type="submit"
         disabled={isSubmitting}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 focus:outline-none disabled:opacity-60"
+        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       >
         <UserPlus className="h-4 w-4" aria-hidden="true" />
         <span>{isSubmitting ? 'Criando conta...' : 'Criar conta'}</span>

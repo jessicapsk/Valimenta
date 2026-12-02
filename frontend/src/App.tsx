@@ -1,4 +1,5 @@
 import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router-dom';
+import { Logo } from './components/Logo.tsx';
 import { AppHeader } from './components/layout/AppHeader.tsx';
 import { ProtectedRoute } from './features/auth/components/ProtectedRoute.tsx';
 import { AuthProvider } from './features/auth/context/AuthContext.tsx';
@@ -9,20 +10,22 @@ import { RegisterPage } from './pages/RegisterPage.tsx';
 function HomeRedirectView() {
   return (
     <main className="mx-auto flex min-h-screen max-w-4xl flex-col items-center justify-center p-4">
-      <h1 className="text-2xl font-bold text-slate-900">Valimenta</h1>
-      <p className="mt-2 text-sm text-slate-600">
+      <h1 className="flex items-center justify-center">
+        <Logo size="lg" />
+      </h1>
+      <p className="mt-2 text-center text-sm text-slate-600">
         Sistema de Controle Doméstico de Validade de Alimentos
       </p>
       <div className="mt-6 flex gap-3">
         <Link
           to="/login"
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+          className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
         >
           Entrar
         </Link>
         <Link
           to="/cadastro"
-          className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+          className="cursor-pointer rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
         >
           Criar conta
         </Link>

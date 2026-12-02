@@ -73,7 +73,7 @@ describe('LoginPage, AuthContext & ProtectedRoute — US02 Fazer Login (Issue #2
     fireEvent.change(screen.getByLabelText(/e-mail/i), {
       target: { value: '  Jessica@Valimenta.com ' },
     });
-    fireEvent.change(screen.getByLabelText(/senha/i), {
+    fireEvent.change(screen.getByLabelText(/^senha$/i), {
       target: { value: 'senhaCorreta123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /entrar/i }));
@@ -100,7 +100,7 @@ describe('LoginPage, AuthContext & ProtectedRoute — US02 Fazer Login (Issue #2
     fireEvent.change(screen.getByLabelText(/e-mail/i), {
       target: { value: 'jessica@valimenta.com' },
     });
-    fireEvent.change(screen.getByLabelText(/senha/i), {
+    fireEvent.change(screen.getByLabelText(/^senha$/i), {
       target: { value: 'senhaErrada' },
     });
     fireEvent.click(screen.getByRole('button', { name: /entrar/i }));
@@ -129,7 +129,7 @@ describe('LoginPage, AuthContext & ProtectedRoute — US02 Fazer Login (Issue #2
     });
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /entrar no valimenta/i })).toBeDefined();
+      expect(screen.getByText(/evite desperdícios/i)).toBeDefined();
     });
   });
 

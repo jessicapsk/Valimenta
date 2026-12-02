@@ -132,7 +132,7 @@ describe('OpenFoodModal & Listagem — US06 Registrar Abertura (Issue #35)', () 
 
     // Verifica que na tela o grupo passou para Aberto e o botão Registrar Abertura desapareceu (RN05)
     await waitFor(() => {
-      expect(screen.getByText(/• Qtd: 2 • Aberto/i)).toBeDefined();
+      expect(screen.getByText(/Qtd: 2 • Aberto/i)).toBeDefined();
       expect(
         screen.queryByRole('button', { name: /registrar abertura de molho de tomate/i }),
       ).toBeNull();
@@ -184,8 +184,8 @@ describe('OpenFoodModal & Listagem — US06 Registrar Abertura (Issue #35)', () 
     fireEvent.click(screen.getByRole('button', { name: /confirmar abertura/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/• Qtd: 2 • Fechado/i)).toBeDefined();
-      expect(screen.getByText(/• Qtd: 1 • Aberto/i)).toBeDefined();
+      expect(screen.getByText(/Qtd: 2 • Fechado/i)).toBeDefined();
+      expect(screen.getByText(/Qtd: 1 • Aberto/i)).toBeDefined();
     });
   });
 
