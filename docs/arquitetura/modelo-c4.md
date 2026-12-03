@@ -21,14 +21,14 @@ C4Context
     title Contexto do Sistema Valimenta
     Person(usuario, "Usuário", "Responsável por gerir sua despensa, registrar alimentos e acompanhar vencimentos.")
     System_Boundary(valimenta, "Valimenta") {
-        System(app, "Aplicação Valimenta", "Sistema web para cadastro de alimentos, controle de validade, baixas e análise de desperdício.")
+        System(app, "Aplicação Valimenta", "Sistema web para cadastro de alimentos, controle de validade e baixas. Análise de desperdício e recuperação de senha são planejadas para V2.")
     }
-    System_Ext(email, "Serviço de e-mail", "Plataforma para recuperação de credenciais e comunicação transacional.")
+    System_Ext(email, "Serviço de e-mail [Planejado / Backlog V2]", "Plataforma para recuperação de credenciais e comunicação transacional. Não implementado no protótipo.")
     SystemDb(db, "PostgreSQL", "Banco relacional que armazena contas, alimentos, movimentações e histórico.")
 
     Rel(usuario, app, "Acessa painel, cadastra alimentos e registra baixas")
-    Rel(app, db, "Lê e grava dados de conta, estoque e histórico")
-    Rel(app, email, "Envia e-mail de autenticação e recuperação")
+    Rel(app, db, "Lê e grava dados de conta, estoque e histórico (via Prisma 6)")
+    Rel(app, email, "[Planejado / Backlog V2] Envia e-mail de recuperação de senha")
 ```
 
 ### Descrição
@@ -36,7 +36,7 @@ C4Context
 - O principal ator do sistema é o usuário residencial que administra a despensa pessoal.
 - O sistema central é a aplicação Valimenta, responsável por gestão de contas, alimentos, validade e baixas.
 - O banco de dados relacional garante consistência transacional e isolamento lógico entre contas.
-- A comunicação com e-mail é tratada como dependência externa, sem tornar o sistema distribuído.
+- O **Serviço de e-mail** e a **análise de desperdício** estão marcados como **[Planejado / Backlog V2]**: não fazem parte do protótipo implementado. A recuperação de senha (US03) e o painel de desperdício (US16) não possuem endpoints ou páginas neste repositório.
 
 ---
 
@@ -47,36 +47,47 @@ Neste nível, a aplicação é vista como conjunto de contêineres de software e
 ```mermaid
 flowchart LR
     subgraph Usuario[Cliente]
-        Browser[Frontend Web\nReact + TypeScript]
+        Browser["Frontend Web<br/>React + TypeScript + Vite + Tailwind"]
     end
 
     subgraph Sistema[Aplicação Valimenta]
-        API[Backend API REST\nMonólito Modular]
+        API["Backend API REST<br/>Fastify 5 + Zod<br/>JWT em Cookie HttpOnly `valimenta_token`"]
         Auth[Auth Module]
         Estoque[Estoque e Validade Module]
-        Baixas[Baixas e Análise Module]
+        Baixas[Baixas Module]
+        Prisma[Prisma ORM 6]
     end
 
     subgraph Persistencia[Persistência]
         DB[(PostgreSQL)]
     end
 
-    Browser -->|HTTPS| API
+    subgraph Planejado[Planejado / Backlog V2]
+        Email[Serviço de e-mail]
+        Waste[WasteAnalyticsService]
+    end
+
+    Browser -->|"HTTPS + Cookie HttpOnly"| API
     API --> Auth
     API --> Estoque
     API --> Baixas
 
-    Auth --> DB
-    Estoque --> DB
-    Baixas --> DB
+    Auth --> Prisma
+    Estoque --> Prisma
+    Baixas --> Prisma
+    Prisma --> DB
+
+    API -.->|"[Planejado]"| Email
+    Baixas -.->|"[Planejado]"| Waste
 ```
 
 ### Descrição
 
-- O frontend é uma SPA em React, responsável pela interface e pela interação com o usuário.
-- O backend é um monólito modular, dividido em módulos funcionais para autenticação, estoque/validade e baixas/análise.
-- O PostgreSQL atua como base única de persistência, preservando atomicidade e isolamento por conta.
-- A arquitetura prioriza simplicidade operacional e entregabilidade no MVP, sem introduzir microsserviços.
+- O frontend é uma SPA em **React + TypeScript + Vite + Tailwind CSS**, responsável pela interface e pela interação com o usuário.
+- O backend é um monólito modular em **Fastify 5**, com validação **Zod** e autenticação **JWT em cookie HttpOnly** (`valimenta_token`), dividido nos módulos `auth`, `estoque` e `baixas`.
+- A persistência é feita via **Prisma 6** sobre **PostgreSQL**, preservando atomicidade e isolamento por conta.
+- **`WasteAnalyticsService`** e **Serviço de e-mail** estão em **[Planejado / Backlog V2]**; não há implementação no protótipo.
+- A arquitetura prioriza simplicidade operacional e entregabilidade do MVP, sem introduzir microsserviços.
 
 ---
 
@@ -86,38 +97,42 @@ Este nível detalha os principais componentes internos do monólito modular e su
 
 ```mermaid
 flowchart TB
-    subgraph UI[Interface]
-        Controller[Controllers / Routes]
-        ViewModel[ViewModels / DTOs]
+    subgraph HTTP[HTTP / Borda]
+        Controllers["Controllers / Routes<br/>Fastify 5"]
+        Schemas["Schemas Zod<br/>RI01–RI04"]
     end
 
     subgraph Auth[Auth Module]
         AuthService[AuthService]
         AccountRepo[AccountRepository]
-        Session[SessionManager]
+        Session["SessionManager<br/>JWT em Cookie HttpOnly"]
     end
 
     subgraph Estoque[Estoque e Validade Module]
         FoodService[FoodService]
-        ValidityEngine[ValidadeCalculatorEngine]
+        ValidityEngine["ValidadeCalculatorEngine<br/>domínio puro"]
         FoodRepo[FoodRepository]
     end
 
-    subgraph Baixas[Baixas e Análise Module]
+    subgraph Baixas[Baixas Module]
         MovementService[MovementService]
-        WasteService[WasteAnalyticsService]
         MovementRepo[MovementRepository]
     end
 
-    subgraph DB["Banco de Dados"]
-        Tables[Tabelas: conta, alimento, categoria, movimentacao]
+    subgraph Persistencia[Persistência]
+        Prisma[PrismaClient / Prisma 6]
+        Tables[(PostgreSQL: conta, categoria, alimento, movimentacao)]
     end
 
-    Controller --> ViewModel
-    Controller --> AuthService
-    Controller --> FoodService
-    Controller --> MovementService
-    Controller --> WasteService
+    subgraph Planejado[Planejado / Backlog V2]
+        WasteService[WasteAnalyticsService]
+        Email[Serviço de e-mail]
+    end
+
+    Controllers --> Schemas
+    Controllers --> AuthService
+    Controllers --> FoodService
+    Controllers --> MovementService
 
     AuthService --> AccountRepo
     AuthService --> Session
@@ -125,20 +140,26 @@ flowchart TB
     FoodService --> ValidityEngine
     FoodService --> FoodRepo
     MovementService --> MovementRepo
-    WasteService --> MovementRepo
 
-    AccountRepo --> Tables
-    FoodRepo --> Tables
-    MovementRepo --> Tables
+    AccountRepo --> Prisma
+    FoodRepo --> Prisma
+    MovementRepo --> Prisma
+    Prisma --> Tables
+
+    WasteService -.->|"[Planejado]"| MovementRepo
+    Email -.->|"[Planejado]"| AuthService
 ```
 
 ### Componentes principais
 
-- AuthModule: autenticação, autorização e isolamento de dados por conta.
-- InventoryModule: cadastro de alimentos, cálculo de validade, estado, filtros e consulta.
-- MovementModule: baixa de itens, registro de movimentações e histórico imutável.
-- ValidadeCalculatorEngine: componente de domínio puro, responsável por calcular data limite efetiva e situação de vencimento.
-- WasteAnalyticsService: consolida dados de consumo e descarte para painel de desperdício.
+- **Controllers / Schemas:** borda HTTP em Fastify 5; os schemas Zod validam RI01–RI04 e alimentam o contrato OpenAPI.
+- **AuthModule:** autenticação, autorização, `SessionManager` (JWT em cookie HttpOnly `valimenta_token`) e isolamento de dados por conta.
+- **EstoqueModule:** cadastro de alimentos, cálculo de validade, estado, filtros e consulta.
+- **BaixasModule:** baixa de itens, registro de movimentações e bloqueio de alteração do histórico.
+- **ValidadeCalculatorEngine:** componente de domínio puro, responsável por calcular `dataLimiteEfetiva` e a situação de vencimento.
+- **Prisma 6:** camada de persistência usada pelos repositórios; transações atômicas via `$transaction`.
+- **`WasteAnalyticsService` [Planejado / Backlog V2]:** consolidaria dados de consumo e descarte para o painel de desperdício (US16). Não implementado.
+- **Serviço de e-mail [Planejado / Backlog V2]:** suportaria recuperação de senha (US03). Não implementado.
 
 ---
 
@@ -152,6 +173,7 @@ classDiagram
         +UUID id
         +string email
         +string senhaHash
+        +DateTime criadoEm
         +criarConta()
         +autenticar()
     }
@@ -173,6 +195,8 @@ classDiagram
         +Date dataAbertura
         +int prazoAberturaDias
         +Date dataLimiteEfetiva
+        +DateTime criadoEm
+        +DateTime atualizadoEm
         +obterSituacaoValidade()
         +registrarBaixa()
     }
@@ -180,12 +204,12 @@ classDiagram
     class Movimentacao {
         +UUID id
         +UUID contaId
-        +UUID alimentoId
+        +UUID? alimentoId
         +string tipo
         +int quantidade
         +DateTime dataHora
-        +string motivoDescarte
-        +string descricaoOutro
+        +string? motivoDescarte
+        +string? descricaoOutro
         +string nomeSnapshot
         +string categoriaSnapshot
         +gerarSnapshot()
@@ -196,22 +220,53 @@ classDiagram
         +avaliarSituacaoValidade(alimento: Alimento, dataReferencia: Date) string
     }
 
+    class SessionManager {
+        +emitirToken(conta)
+        +definirCookieHttpOnly(reply, token)
+        +encerrarSessao(reply)
+    }
+
+    class PrismaClient {
+        +$transaction(operacoes)
+    }
+
+    class AccountRepository {
+        +findByEmail(email) Conta
+        +create(conta) Conta
+    }
+
+    class FoodRepository {
+        +list(contaId) Alimento[]
+        +create(contaId, dados) Alimento
+    }
+
+    class MovementRepository {
+        +create(contaId, dados) Movimentacao
+    }
+
     Conta "1" --> "*" Alimento
     Categoria "1" --> "*" Alimento
-    Alimento "1" --> "*" Movimentacao
+    Alimento "0..1" --> "*" Movimentacao : alimentoId nullable
     ValidadeCalculatorEngine ..> Alimento
+    SessionManager ..> Conta
+    PrismaClient <.. AccountRepository
+    PrismaClient <.. FoodRepository
+    PrismaClient <.. MovementRepository
 ```
+
+> **Leitura da FK:** `Movimentacao.alimentoId` é **opcional** (`UUID?` / `String?` no Prisma). Uma movimentação pode existir sem vínculo direto ao lote; `nomeSnapshot` e `categoriaSnapshot` preservam os dados do evento. As classes `AccountRepository`, `FoodRepository` e `MovementRepository` usam Prisma 6; `SessionManager` encapsula a emissão do JWT e a gravação do cookie HttpOnly `valimenta_token`; Zod valida os schemas na borda HTTP do Fastify.
 
 ### Regras refletidas no modelo
 
 - Cada conta possui um conjunto próprio de alimentos e movimentações, preservando isolamento multiusuário.
 - Uma categoria descreve o prazo padrão sugerido para alimentos do mesmo tipo.
-- Alimento representa o item do estoque, com quantidade, estado, validade original e data limite efetiva.
-- Movimentacao registra eventos imutáveis de consumo ou descarte, preservando o histórico da despensa.
+- Alimento representa o item do estoque, com quantidade, estado, validade original, data limite efetiva e campos de auditoria (`criadoEm`, `atualizadoEm`).
+- Movimentacao registra eventos imutáveis de consumo ou descarte, preservando o histórico da despensa; `alimentoId` é **nullable** e os snapshots garantem a integridade histórica.
 - ValidadeCalculatorEngine encapsula a lógica de cálculo da data limite e da situação de vencimento, mantendo o domínio desacoplado de frameworks.
+- `WasteAnalyticsService` e o Serviço de e-mail permanecem como **[Planejado / Backlog V2]** e não são componentes do protótipo entregue.
 
 ---
 
 ## Conclusão
 
-O Modelo C4 do Valimenta demonstra que a solução segue a arquitetura escolhida no ADR: monólito modular, organizado por módulos de domínio e persistência relacional. A representação em níveis de contexto, contêineres, componentes e classes permite que a equipe tenha uma visão clara da estrutura do sistema e do alinhamento com os requisitos funcionais e não funcionais.
+O Modelo C4 do Valimenta demonstra que a solução segue a arquitetura escolhida no ADR: monólito modular, organizado por módulos de domínio e persistência relacional. A representação em níveis de contexto, contêineres, componentes e classes reflete a stack implementada (Fastify 5, Zod, Prisma 6, cookie HttpOnly, `ValidadeCalculatorEngine`) e separa explicitamente os itens de **[Planejado / Backlog V2]** (`WasteAnalyticsService` e Serviço de e-mail).

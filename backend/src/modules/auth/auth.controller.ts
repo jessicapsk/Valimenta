@@ -80,7 +80,7 @@ export async function authRoutes(app: FastifyInstance, deps: AuthRoutesDependenc
         tags: ['Autenticação'],
         summary: 'Consultar conta autenticada',
         description:
-          'Retorna os dados públicos da conta da sessão ativa (US03). Requer Cookie de sessão válido.',
+          'Retorna os dados públicos da conta da sessão ativa (US02). Requer Cookie de sessão válido.',
         security: [{ [OPENAPI_SECURITY_SCHEME]: [] }],
         response: {
           200: authAccountResponseSchema,

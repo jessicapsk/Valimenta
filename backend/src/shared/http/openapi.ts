@@ -31,9 +31,9 @@ export function buildOpenApiDocument(env: EnvConfig = parseEnv()): OpenApiDocume
       { name: 'Saúde', description: 'Verificação de disponibilidade do serviço.' },
       {
         name: 'Autenticação',
-        description: 'Cadastro, login, consulta da sessão e logout (US01–US04).',
+        description: 'Cadastro, login, consulta da sessão e logout (US01, US02, US04).',
       },
-      { name: 'Categorias', description: 'Catálogo de categorias de alimentos (US09).' },
+      { name: 'Categorias', description: 'Catálogo de categorias de alimentos.' },
       {
         name: 'Alimentos',
         description: 'Cadastro, consulta, edição e abertura de lotes de alimentos (US05–US08).',
@@ -55,5 +55,3 @@ export function buildOpenApiDocument(env: EnvConfig = parseEnv()): OpenApiDocume
     },
   };
 }
-
-export const openApiDocument = buildOpenApiDocument();

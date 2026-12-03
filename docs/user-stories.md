@@ -7,25 +7,27 @@
 
 ## Sumário das User Stories
 
-| ID | Título | Épico | Prioridade MoSCoW | Issue |
-| :---: | :--- | :--- | :---: | :---: |
-| **US01** | Criar conta | Épico 0: Acesso e Autenticação | Must Have | `#1` |
-| **US02** | Fazer login | Épico 0: Acesso e Autenticação | Must Have | `#2` |
-| **US03** | Recuperar senha | Épico 0: Acesso e Autenticação | Should Have | `#3` |
-| **US04** | Fazer logout | Épico 0: Acesso e Autenticação | Should Have | `#4` |
-| **US05** | Cadastrar alimento | Épico 1: Gestão de Estoque | Must Have | `#5` |
-| **US06** | Registrar abertura | Épico 1: Gestão de Estoque | Must Have | `#6` |
-| **US07** | Corrigir data de abertura | Épico 1: Gestão de Estoque | Should Have | `#7` |
-| **US08** | Editar alimento | Épico 1: Gestão de Estoque | Should Have | `#8` |
-| **US09** | Remover alimento | Épico 1: Gestão de Estoque | Should Have | `#9` |
-| **US10** | Visualizar alimentos por validade | Épico 2: Painel de Controle e Consultas | Must Have | `#10` |
-| **US11** | Filtrar por estado | Épico 2: Painel de Controle e Consultas | Should Have | `#11` |
-| **US12** | Pesquisar por nome | Épico 2: Painel de Controle e Consultas | Should Have | `#12` |
-| **US13** | Filtrar por categoria | Épico 2: Painel de Controle e Consultas | Could Have | `#13` |
-| **US14** | Registrar consumo ou descarte | Épico 3: Consumo e Descarte | Must Have | `#14` |
-| **US15** | Consultar histórico | Épico 4: Histórico e Análise | Could Have | `#15` |
-| **US16** | Visualizar desperdício | Épico 4: Histórico e Análise | Could Have | `#16` |
-| **US17** | Cadastrar alimento por código de barras | Épico 1: Gestão de Estoque | Won't Have | `#21` |
+| ID | Título | Épico | Prioridade MoSCoW | Status no Protótipo | Issue |
+| :---: | :--- | :--- | :---: | :---: | :---: |
+| **US01** | Criar conta | Épico 0: Acesso e Autenticação | Must Have | ✅ Entregue | `#1` |
+| **US02** | Fazer login | Épico 0: Acesso e Autenticação | Must Have | ✅ Entregue | `#2` |
+| **US03** | Recuperar senha | Épico 0: Acesso e Autenticação | Should Have | 📋 Backlog / Não escopo do protótipo | `#3` |
+| **US04** | Fazer logout | Épico 0: Acesso e Autenticação | Should Have | ✅ Entregue | `#4` |
+| **US05** | Cadastrar alimento | Épico 1: Gestão de Estoque | Must Have | ✅ Entregue | `#5` |
+| **US06** | Registrar abertura | Épico 1: Gestão de Estoque | Must Have | ✅ Entregue | `#6` |
+| **US07** | Corrigir data de abertura | Épico 1: Gestão de Estoque | Should Have | ✅ Entregue | `#7` |
+| **US08** | Editar alimento | Épico 1: Gestão de Estoque | Should Have | ✅ Entregue | `#8` |
+| **US09** | Remover alimento | Épico 1: Gestão de Estoque | Should Have | 📋 Backlog / Não escopo do protótipo | `#9` |
+| **US10** | Visualizar alimentos por validade | Épico 2: Painel de Controle e Consultas | Must Have | ✅ Entregue | `#10` |
+| **US11** | Filtrar por estado | Épico 2: Painel de Controle e Consultas | Should Have | ✅ Entregue | `#11` |
+| **US12** | Pesquisar por nome | Épico 2: Painel de Controle e Consultas | Should Have | ✅ Entregue | `#12` |
+| **US13** | Filtrar por categoria | Épico 2: Painel de Controle e Consultas | Could Have | ✅ Entregue | `#13` |
+| **US14** | Registrar consumo ou descarte | Épico 3: Consumo e Descarte | Must Have | ✅ Entregue | `#14` |
+| **US15** | Consultar histórico | Épico 4: Histórico e Análise | Could Have | ⚠️ Parcial | `#15` |
+| **US16** | Visualizar desperdício | Épico 4: Histórico e Análise | Could Have | 📋 Backlog / Não escopo do protótipo | `#16` |
+| **US17** | Cadastrar alimento por código de barras | Épico 1: Gestão de Estoque | Won't Have | 📋 Backlog / Não escopo do protótipo | `#21` |
+
+> **Resumo do escopo entregue:** todas as 6 histórias **Must Have** (US01, US02, US05, US06, US10, US14) estão **✅ Entregues** no protótipo. US15 está **⚠️ Parcial** (apenas bloqueio de métodos de escrita; não há `GET` de histórico). US03, US09, US16 e US17 estão em **📋 Backlog / Não escopo do protótipo**.
 
 ---
 
@@ -689,7 +691,7 @@
   * **Dado** que o usuário está visualizando a listagem de histórico,
   * **Quando** inspeciona os registros na tela,
   * **Então** a interface não disponibiliza botões, links ou ações de edição ou exclusão de registros,
-  * **E** qualquer tentativa de envio de métodos HTTP `PUT`, `PATCH` ou `DELETE` para a rota de movimentações é rejeitada pelo backend (HTTP 405 ou 403).
+  * **E** qualquer tentativa de envio de métodos HTTP `PUT`, `PATCH` ou `DELETE` para a rota de movimentações é rejeitada pelo backend com **HTTP 405 Method Not Allowed**.
 * **Cenário 5: Isolamento de dados no histórico (RN17)**
   * **Dado** que existem movimentações de múltiplos usuários persistidas no banco de dados,
   * **Quando** o usuário autenticado consulta o histórico,

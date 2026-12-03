@@ -11,7 +11,7 @@
 
 Esta entrega é composta por dois artefatos complementares:
 
-1. **Quadro de Histórias de Usuário (Priorizado):** Mantido no GitHub Projects/Issues do repositório, contendo as User Stories ativas (US01 a US16) e a história de escopo futuro (US17), organizadas por Épicos e priorizadas via técnica MoSCoW.
+1. **Quadro de Histórias de Usuário (Priorizado):** Mantido no GitHub Projects/Issues do repositório, contendo as histórias US01 a US17 organizadas por Épicos e priorizadas via técnica MoSCoW. O status de entrega no protótipo está registrado em [user-stories.md](user-stories.md): as 6 histórias **Must Have** foram entregues; **US15** está parcial; **US03, US09, US16 e US17** permanecem em backlog / fora do escopo do protótipo.
 2. **Documentação de Engenharia de Requisitos:** Conjunto modular de especificações contido neste diretório (`docs/`), detalhando o processo de elicitação, modelagem conceitual, regras de negócio de domínio, catalogação de User Stories com cenários BDD/Gherkin, rastreabilidade e governança de desenvolvimento acelerado por Inteligência Artificial.
 
 ### Mapeamento dos Épicos no Quadro Ágil
@@ -41,8 +41,8 @@ O sistema permite ao usuário:
 * Priorizar visualmente os alimentos por proximidade da data de vencimento com alertas acessíveis;
 * Filtrar e pesquisar alimentos por estado (aberto/fechado), texto parcial ou categoria;
 * Registrar baixas operacionais segregadas por consumo ou descarte motivado;
-* Auditar o histórico imutável das movimentações realizadas;
-* Visualizar relatórios e indicadores quantitativos de desperdício.
+* Registrar movimentações imutáveis de consumo ou descarte (a consulta de histórico completa está planejada para V2);
+* Visualizar relatórios e indicadores quantitativos de desperdício (planejado para V2).
 
 A solução é hospedada em nuvem, garantindo isolamento estrito de dados entre contas de usuários (multi-inquilino lógico), de modo que cada usuário acesse apenas o seu próprio estoque.
 
@@ -58,3 +58,10 @@ A documentação detalhada deste projeto foi dividida em módulos para facilitar
 * 📄 **[4. Requisitos Não Funcionais](requisitos-não-funcionais.md):** Critérios de persistência, desempenho, acessibilidade (WCAG), responsividade e segurança (RNF01 a RNF06).
 * 📄 **[5. Governança, Rastreabilidade e Decisões](governanca-rastreabilidade.md):** Definition of Ready (DoR), Definition of Done (DoD), Matriz de Rastreabilidade cruzada, priorização MoSCoW e registro das decisões de Engenharia de Requisitos.
 * 📄 **[6. Cronograma de Desenvolvimento Acelerado por IA](cronograma_de_desenvolvimento_com_ia.md):** Metodologia de aceleração com ferramentas generativas, papéis humanos de validação e planejamento temporal por iterações.
+* 📄 **[7. Diagrama Entidade-Relacionamento (DER)](der.md):** Modelo físico em Mermaid `erDiagram`, com tabelas, enums, PKs, FKs (incluindo `alimentoId` nullable), índices, constraints e campos de auditoria.
+* 📄 **[8. Contrato OpenAPI](openapi.json):** Especificação OpenAPI 3.0.3 versionada, gerada a partir do backend (`npm run docs:generate`).
+* 📂 **[9. Arquitetura](arquitetura/README.md):** Índice dos artefatos arquiteturais.
+  * 📄 **[9.1 ADR — Escolha Arquitetural](arquitetura/escolha-arquitetural.md):** Decisão pelo monólito modular, stack tecnológica e separação em camadas.
+  * 📄 **[9.2 Modelo C4](arquitetura/modelo-c4.md):** Contexto, contêineres, componentes e classes, com itens planejados sinalizados.
+
+> **Execução local e cold start:** consulte o [README raiz](../README.md) para instruções de instalação, execução, testes e o aviso de cold start do Render (plano gratuito).
