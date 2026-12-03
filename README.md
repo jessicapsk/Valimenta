@@ -20,6 +20,13 @@ Documentação completa em [`docs/`](docs/index.md).
 - [Modelo C4 (`docs/arquitetura/modelo-c4.md`)](docs/arquitetura/modelo-c4.md)
 - [Governança e rastreabilidade (`docs/governanca-rastreabilidade.md`)](docs/governanca-rastreabilidade.md)
 - [Cronograma de desenvolvimento com IA (`docs/cronograma_de_desenvolvimento_com_ia.md`)](docs/cronograma_de_desenvolvimento_com_ia.md)
+- [Registro de Uso de IA (`docs/registro-uso-ia.md`)](docs/registro-uso-ia.md)
+- [Retrospectiva sobre o Uso de IA (`docs/retrospectiva-ia.md`)](docs/retrospectiva-ia.md)
+
+### Protótipo publicado
+
+- Frontend (Vercel): https://valimenta.vercel.app
+- API — health check (Render): https://valimenta-api.onrender.com/api/health
 
 ---
 
