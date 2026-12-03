@@ -3,7 +3,7 @@
   "info": {
     "title": "Valimenta API",
     "version": "1.0.0",
-    "description": "API REST do Valimenta — Sistema de Controle Doméstico de Validade de Alimentos.\n\n**Autenticação:** após `POST /api/auth/register` ou `POST /api/auth/login`, o servidor\ngrava um JWT em Cookie HttpOnly `valimenta_token` (escopo `/`, SameSite=Lax). Os endpoints protegidos exigem esse cookie; `contaId` nunca é aceito\nno body, query ou params (RN17, RNF06).\n\n**Datas:** todas as datas de calendário usam o formato puro `YYYY-MM-DD`, sem fuso\nhorário. A data de referência é sempre a do servidor (RN01, RN10, RN16).\n\n**Erros:** respostas de erro seguem o formato `{ code, message, issues? }`."
+    "description": "API REST do Valimenta — Sistema de Controle Doméstico de Validade de Alimentos.\n\n**Autenticação:** após `POST /api/auth/register` ou `POST /api/auth/login`, o servidor\ngrava um JWT em Cookie HttpOnly `valimenta_token` (escopo `/`, SameSite=Lax em dev; SameSite=None; Secure em produção). Os endpoints protegidos exigem esse cookie; `contaId` nunca é aceito\nno body, query ou params (RN17, RNF06).\n\n**Datas:** todas as datas de calendário usam o formato puro `YYYY-MM-DD`, sem fuso\nhorário. A data de referência é sempre a do servidor (RN01, RN10, RN16).\n\n**Erros:** respostas de erro seguem o formato `{ code, message, issues? }`."
   },
   "components": {
     "securitySchemes": {
