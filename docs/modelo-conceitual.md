@@ -71,36 +71,40 @@ Não fazem parte do escopo desta release:
 O modelo conceitual descreve as entidades de domínio, seus atributos e suas relações estruturais:
 
 ```text
-+-------------------+ 1        0..* +-------------------+ 0..*        1 +-------------------+
-|       Conta       | <-----------> |      Alimento     | <-----------> |     Categoria     |
-+-------------------+ (RN17: Isola) +-------------------+               +-------------------+
-| - id              |               | - id              |               | - id              |
-| - email (RN18)    |               | - conta_id (FK)   |               | - nome (RN13)     |
-| - senha_hash(RN19)|               | - categoria_id(FK)|               | - prazo_padrao    |
-+-------------------+               | - nome (RN06)     |               +-------------------+
-                                    | - quantidade      |
-                                    | - estado (RN05)   |
-                                    | - val_original    |
-                                    | - data_abertura   |
-                                    | - prazo_abertura  |
-                                    | - data_limite     |
-                                    +-------------------+
++-------------------+ 1        0..* +----------------------+ 0..*        1 +-------------------+
+|       Conta       | <-----------> |       Alimento       | <-----------> |     Categoria     |
++-------------------+ (RN17: Isola) +----------------------+               +-------------------+
+| - id              |               | - id                 |               | - id              |
+| - email (RN18)    |               | - conta_id (FK)      |               | - nome (RN13)     |
+| - senha_hash(RN19)|               | - categoria_id (FK)  |               | - prazo_padrao_dias|
+| - criado_em       |               | - nome (RN06)        |               +-------------------+
++-------------------+               | - quantidade         |
+                                    | - estado (RN05)      |
+                                    | - validade_original  |
+                                    | - data_abertura (?)  |
+                                    | - prazo_abertura_dias (?) |
+                                    | - data_limite_efetiva|
+                                    | - criado_em          |
+                                    | - atualizado_em      |
+                                    +----------------------+
                                               | 1
                                               | (Snapshot: RN21)
                                               | 0..*
                                               v
-                                    +-------------------+
-                                    |    Movimentacao   |
-                                    +-------------------+
-                                    | - id              |
-                                    | - conta_id (FK)   |
-                                    | - alimento_id(FK) |
-                                    | - tipo (Cons/Desc)|
-                                    | - quantidade      |
-                                    | - data_hora       |
-                                    | - motivo_descarte |
-                                    | - descricao_outro |
-                                    | - nome_snapshot   |
-                                    | - categ_snapshot  |
-                                    +-------------------+
+                                    +----------------------+
+                                    |     Movimentacao     |
+                                    +----------------------+
+                                    | - id                 |
+                                    | - conta_id (FK)      |
+                                    | - alimento_id (FK?)  |
+                                    | - tipo (Cons/Desc)   |
+                                    | - quantidade         |
+                                    | - data_hora          |
+                                    | - motivo_descarte (?)|
+                                    | - descricao_outro (?)|
+                                    | - nome_snapshot      |
+                                    | - categoria_snapshot |
+                                    +----------------------+
 ```
+
+> **Alinhamento com o schema Prisma:** os nomes físicos dos atributos seguem `backend/prisma/schema.prisma` (`validade_original`, `data_abertura`, `prazo_abertura_dias`, `data_limite_efetiva`, `criado_em`, `atualizado_em`). O `(?)` indica campo opcional/nullable. Em especial, `Movimentacao.alimento_id` é **opcional** (`String?`), pois o histórico imutável pode sobreviver sem vínculo direto ao lote. O DER completo, com PKs, FKs, enums, índices e constraints, está em [docs/der.md](der.md).

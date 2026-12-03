@@ -3,7 +3,7 @@
   "info": {
     "title": "Valimenta API",
     "version": "1.0.0",
-    "description": "API REST do Valimenta — Sistema de Controle Doméstico de Validade de Alimentos.\n\n**Autenticação:** após `POST /api/auth/register` ou `POST /api/auth/login`, o servidor\ngrava um JWT em Cookie HttpOnly `valimenta_token` (escopo `/`, SameSite=Lax). Os endpoints protegidos exigem esse cookie; `contaId` nunca é aceito\nno body, query ou params.\n\n**Datas:** todas as datas de calendário usam o formato puro `YYYY-MM-DD`, sem fuso\nhorário. A data de referência é sempre a do servidor.\n\n**Erros:** respostas de erro seguem o formato `{ code, message, issues? }`."
+    "description": "API REST do Valimenta — Sistema de Controle Doméstico de Validade de Alimentos.\n\n**Autenticação:** após `POST /api/auth/register` ou `POST /api/auth/login`, o servidor\ngrava um JWT em Cookie HttpOnly `valimenta_token` (escopo `/`, SameSite=Lax). Os endpoints protegidos exigem esse cookie; `contaId` nunca é aceito\nno body, query ou params (RN17, RNF06).\n\n**Datas:** todas as datas de calendário usam o formato puro `YYYY-MM-DD`, sem fuso\nhorário. A data de referência é sempre a do servidor (RN01, RN10, RN16).\n\n**Erros:** respostas de erro seguem o formato `{ code, message, issues? }`."
   },
   "components": {
     "securitySchemes": {
@@ -23,7 +23,7 @@
         "tags": [
           "Saúde"
         ],
-        "description": "Retorna o status do serviço e a data de referência oficial do servidor. Endpoint público.",
+        "description": "Retorna o status do serviço e a data de referência oficial do servidor (RN16), validando conectividade com o banco. Endpoint público.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -51,6 +51,33 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -61,7 +88,7 @@
         "tags": [
           "Autenticação"
         ],
-        "description": "Cadastra uma nova conta. Valida e normaliza o e-mail, exige senha com no mínimo 8 caracteres, persiste apenas o hash bcrypt e já emite o Cookie de sessão.",
+        "description": "Cadastra uma nova conta (US01). Valida e normaliza o e-mail, exige senha com no mínimo 8 caracteres, persiste apenas o hash bcrypt e já emite o Cookie de sessão.",
         "requestBody": {
           "required": true,
           "content": {
@@ -185,7 +212,7 @@
         "tags": [
           "Autenticação"
         ],
-        "description": "Autentica e-mail e senha. Em sucesso, emite o JWT no Cookie HttpOnly. Credenciais inválidas retornam mensagem neutra (HTTP 401).",
+        "description": "Autentica e-mail e senha (US02). Em sucesso, emite o JWT no Cookie HttpOnly. Credenciais inválidas retornam mensagem neutra (HTTP 401).",
         "requestBody": {
           "required": true,
           "content": {
@@ -309,7 +336,7 @@
         "tags": [
           "Autenticação"
         ],
-        "description": "Retorna os dados públicos da conta da sessão ativa. Requer Cookie de sessão válido.",
+        "description": "Retorna os dados públicos da conta da sessão ativa (US02). Requer Cookie de sessão válido.",
         "security": [
           {
             "sessionCookie": []
@@ -386,7 +413,7 @@
         "tags": [
           "Autenticação"
         ],
-        "description": "Revoga o Cookie de sessão do navegador. É idempotente: pode ser chamado mesmo sem sessão ativa.",
+        "description": "Revoga o Cookie de sessão do navegador (US04). É idempotente: pode ser chamado mesmo sem sessão ativa.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -505,7 +532,7 @@
         "tags": [
           "Alimentos"
         ],
-        "description": "Lista os alimentos ativos (quantidade >= 1) da conta autenticada, com filtros cumulativos por estado, categoria e busca textual parcial. Ordena pela menor data limite efetiva e classifica a situação de validade no servidor.",
+        "description": "Lista os alimentos ativos (quantidade >= 1) da conta autenticada, com filtros cumulativos por estado, categoria e busca textual parcial. Ordena pela menor data limite efetiva e classifica a situação de validade no servidor (RN04, RN06, RN11–RN13, RN16, RN17).",
         "parameters": [
           {
             "schema": {
@@ -740,7 +767,7 @@
         "tags": [
           "Alimentos"
         ],
-        "description": "Cadastra um lote de alimento. Pode mesclar com lote ativo equivalente; exige confirmação explícita quando a data limite efetiva já está vencida.",
+        "description": "Cadastra um lote de alimento (US05). Pode mesclar com lote ativo equivalente; exige confirmação explícita quando a data limite efetiva já está vencida (RN10, RN15, RN21).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1052,7 +1079,7 @@
         "tags": [
           "Alimentos"
         ],
-        "description": "Registra a abertura total ou parcial de um lote fechado. Em abertura parcial, divide o lote atomicamente. Bloqueia lote já aberto e data de abertura futura.",
+        "description": "Registra a abertura total ou parcial de um lote fechado (US06). Em abertura parcial, divide o lote atomicamente. Bloqueia lote já aberto e data de abertura futura (RN02, RN05, RN08, RN10).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1460,7 +1487,7 @@
         "tags": [
           "Alimentos"
         ],
-        "description": "Edita um lote de alimento. Proíbe reverter ABERTO para FECHADO e alterar quantidade quando existem movimentações; não altera snapshots passados.",
+        "description": "Edita um lote de alimento (US08). Proíbe reverter ABERTO para FECHADO e alterar quantidade quando existem movimentações; não altera snapshots passados (RN05, RN15, RN21).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1779,7 +1806,7 @@
         "tags": [
           "Alimentos"
         ],
-        "description": "Corrige a data de abertura de um alimento já aberto e recalcula a data limite efetiva. Rejeita alimento fechado e data futura.",
+        "description": "Corrige a data de abertura de um alimento já aberto e recalcula a data limite efetiva (US07). Rejeita alimento fechado e data futura (RN02, RN10).",
         "requestBody": {
           "required": true,
           "content": {
@@ -2065,7 +2092,7 @@
         "tags": [
           "Movimentações"
         ],
-        "description": "Registra uma baixa por CONSUMO ou DESCARTE. Decrementa o saldo e grava a movimentação imutável com snapshots de nome e categoria na mesma transação.",
+        "description": "Registra uma baixa por CONSUMO ou DESCARTE (US14). Decrementa o saldo e grava a movimentação imutável com snapshots de nome e categoria na mesma transação (RN09, RN20, RN21, RNF05).",
         "requestBody": {
           "required": true,
           "content": {
@@ -2081,7 +2108,8 @@
                     ]
                   },
                   "quantidade": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1
                   },
                   "motivoDescarte": {
                     "type": "string",
@@ -2417,7 +2445,7 @@
         "tags": [
           "Movimentações"
         ],
-        "description": "O histórico de movimentações é estritamente imutável e somente leitura: PUT, PATCH e DELETE retornam HTTP 405.",
+        "description": "O histórico de movimentações é estritamente imutável e somente leitura (RN20, US15): PUT, PATCH e DELETE retornam HTTP 405.",
         "security": [
           {
             "sessionCookie": []
@@ -2495,7 +2523,7 @@
         "tags": [
           "Movimentações"
         ],
-        "description": "O histórico de movimentações é estritamente imutável e somente leitura: PUT, PATCH e DELETE retornam HTTP 405.",
+        "description": "O histórico de movimentações é estritamente imutável e somente leitura (RN20, US15): PUT, PATCH e DELETE retornam HTTP 405.",
         "security": [
           {
             "sessionCookie": []
@@ -2573,7 +2601,7 @@
         "tags": [
           "Movimentações"
         ],
-        "description": "O histórico de movimentações é estritamente imutável e somente leitura: PUT, PATCH e DELETE retornam HTTP 405.",
+        "description": "O histórico de movimentações é estritamente imutável e somente leitura (RN20, US15): PUT, PATCH e DELETE retornam HTTP 405.",
         "security": [
           {
             "sessionCookie": []
@@ -2661,7 +2689,7 @@
     },
     {
       "name": "Autenticação",
-      "description": "Cadastro, login, consulta da sessão e logout."
+      "description": "Cadastro, login, consulta da sessão e logout (US01, US02, US04)."
     },
     {
       "name": "Categorias",
@@ -2669,11 +2697,11 @@
     },
     {
       "name": "Alimentos",
-      "description": "Cadastro, consulta, edição e abertura de lotes de alimentos."
+      "description": "Cadastro, consulta, edição e abertura de lotes de alimentos (US05–US08)."
     },
     {
       "name": "Movimentações",
-      "description": "Baixas por consumo/descarte e histórico imutável."
+      "description": "Baixas por consumo/descarte e histórico imutável (US14, US15)."
     }
   ]
 }

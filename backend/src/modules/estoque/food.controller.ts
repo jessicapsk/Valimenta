@@ -35,7 +35,7 @@ export async function foodRoutes(app: FastifyInstance, deps: FoodControllerDeps)
         tags: ['Categorias'],
         summary: 'Listar categorias',
         description:
-          'Retorna o catálogo de categorias de alimentos com o prazo padrão pós-abertura e a data oficial do servidor (US09).',
+          'Retorna o catálogo de categorias de alimentos com o prazo padrão pós-abertura e a data oficial do servidor.',
         security: [{ [OPENAPI_SECURITY_SCHEME]: [] }],
         response: {
           200: listCategoriesResponseSchema,

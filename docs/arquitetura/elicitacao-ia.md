@@ -40,3 +40,6 @@ Para cada proposta, você deve detalhar:
 5. Qual atributo de qualidade primordial a abordagem prioriza.
 
 IMPORTANTE: Não escolha uma proposta nem sugira qual você prefere. Apresente as duas alternativas de forma neutra, equilibrada e tecnicamente fundamentada para que o grupo conduza a deliberação no Architecture Decision Record (ADR).
+```
+
+> **Nota de contextualização:** este bloco preserva o prompt original submetido na elicitação arquitetural. A menção a “16 User Stories ativas (US01 a US16)” reflete o escopo então considerado. O status de entrega atual do protótipo está registrado em [`../user-stories.md`](../user-stories.md): 6 Must Have entregues, US15 parcial e US03/US09/US16/US17 em backlog.
