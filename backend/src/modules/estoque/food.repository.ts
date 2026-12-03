@@ -1,6 +1,9 @@
-import { prisma } from '../../shared/database/prisma.js';
-import { formatUtcMsToPureDate, parsePureDateToUtcMs } from '../../shared/date/server-date.js';
+import type { PrismaClient } from '@prisma/client';
+import { prisma as defaultPrisma } from '../../shared/database/prisma.js';
+import { parsePureDateToUtcMs } from '../../shared/date/server-date.js';
+import { ConflictError } from '../../shared/domain/errors.js';
 import type { EstadoAlimento } from './domain/validade-calculator.engine.js';
+import { mapPrismaAlimentoToFoodRecord } from './food.mapper.js';
 
 export interface CategoryRecord {
   id: string;
@@ -84,7 +87,6 @@ export interface UpdateFoodParams {
 export interface SplitAndOpenFoodLotParams {
   contaId: string;
   closedLotId: string;
-  novaQuantidadeFechada: number;
   quantidadeAberta: number;
   categoriaId: string;
   nome: string;
@@ -119,57 +121,19 @@ export interface IFoodRepository {
   splitAndOpenLotAtomically(params: SplitAndOpenFoodLotParams): Promise<SplitAndOpenFoodLotResult>;
 }
 
-function toPureDate(date: Date): string {
-  return formatUtcMsToPureDate(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
-  );
-}
-
 function fromPureDate(dateStr: string): Date {
   return new Date(parsePureDateToUtcMs(dateStr));
 }
 
-function mapPrismaAlimentoToFoodRecord(record: {
-  id: string;
-  contaId: string;
-  categoriaId: string;
-  nome: string;
-  quantidade: number;
-  estado: EstadoAlimento;
-  validadeOriginal: Date;
-  dataAbertura: Date | null;
-  prazoAberturaDias: number | null;
-  dataLimiteEfetiva: Date;
-  criadoEm: Date;
-  atualizadoEm: Date;
-  categoria: CategoryRecord;
-  _count?: { movimentacoes: number };
-}): FoodRecord {
-  return {
-    id: record.id,
-    contaId: record.contaId,
-    categoriaId: record.categoriaId,
-    nome: record.nome,
-    quantidade: record.quantidade,
-    estado: record.estado,
-    validadeOriginal: toPureDate(record.validadeOriginal),
-    dataAbertura: record.dataAbertura ? toPureDate(record.dataAbertura) : null,
-    prazoAberturaDias: record.prazoAberturaDias,
-    dataLimiteEfetiva: toPureDate(record.dataLimiteEfetiva),
-    possuiMovimentacoes: (record._count?.movimentacoes ?? 0) > 0,
-    criadoEm: record.criadoEm,
-    atualizadoEm: record.atualizadoEm,
-    categoria: {
-      id: record.categoria.id,
-      nome: record.categoria.nome,
-      prazoPadraoDias: record.categoria.prazoPadraoDias,
-    },
-  };
-}
-
 export class PrismaFoodRepository implements IFoodRepository {
+  private readonly db: PrismaClient;
+
+  constructor(db: PrismaClient = defaultPrisma) {
+    this.db = db;
+  }
+
   public async listCategories(): Promise<CategoryRecord[]> {
-    return prisma.categoria.findMany({
+    return this.db.categoria.findMany({
       orderBy: { nome: 'asc' },
       select: {
         id: true,
@@ -180,7 +144,7 @@ export class PrismaFoodRepository implements IFoodRepository {
   }
 
   public async findCategoryById(id: string): Promise<CategoryRecord | null> {
-    return prisma.categoria.findUnique({
+    return this.db.categoria.findUnique({
       where: { id },
       select: {
         id: true,
@@ -200,7 +164,7 @@ export class PrismaFoodRepository implements IFoodRepository {
     contaId: string,
     filters: ListActiveFoodsFilters = {},
   ): Promise<FoodRecord[]> {
-    const rows = await prisma.alimento.findMany({
+    const rows = await this.db.alimento.findMany({
       where: {
         contaId,
         quantidade: { gte: 1 },
@@ -223,7 +187,7 @@ export class PrismaFoodRepository implements IFoodRepository {
   }
 
   public async findByIdAndConta(id: string, contaId: string): Promise<FoodRecord | null> {
-    const found = await prisma.alimento.findFirst({
+    const found = await this.db.alimento.findFirst({
       where: {
         id,
         contaId,
@@ -248,7 +212,7 @@ export class PrismaFoodRepository implements IFoodRepository {
   public async findMatchingActiveLot(
     params: FindMatchingFoodLotParams,
   ): Promise<FoodRecord | null> {
-    const found = await prisma.alimento.findFirst({
+    const found = await this.db.alimento.findFirst({
       where: {
         contaId: params.contaId,
         categoriaId: params.categoriaId,
@@ -280,7 +244,7 @@ export class PrismaFoodRepository implements IFoodRepository {
   }
 
   public async createLot(params: CreateFoodLotParams): Promise<FoodRecord> {
-    const created = await prisma.alimento.create({
+    const created = await this.db.alimento.create({
       data: {
         contaId: params.contaId,
         categoriaId: params.categoriaId,
@@ -301,7 +265,7 @@ export class PrismaFoodRepository implements IFoodRepository {
   }
 
   public async incrementLotQuantity(params: IncrementFoodLotQuantityParams): Promise<FoodRecord> {
-    const updated = await prisma.alimento.update({
+    const updated = await this.db.alimento.update({
       where: {
         id: params.id,
         contaId: params.contaId,
@@ -325,7 +289,7 @@ export class PrismaFoodRepository implements IFoodRepository {
   }
 
   public async openEntireLot(params: OpenEntireFoodLotParams): Promise<FoodRecord> {
-    const updated = await prisma.alimento.update({
+    const updated = await this.db.alimento.update({
       where: {
         id: params.id,
         contaId: params.contaId,
@@ -350,7 +314,7 @@ export class PrismaFoodRepository implements IFoodRepository {
   }
 
   public async updateOpeningDate(params: UpdateOpeningDateParams): Promise<FoodRecord> {
-    const updated = await prisma.alimento.update({
+    const updated = await this.db.alimento.update({
       where: {
         id: params.id,
         contaId: params.contaId,
@@ -373,7 +337,7 @@ export class PrismaFoodRepository implements IFoodRepository {
   }
 
   public async updateFood(params: UpdateFoodParams): Promise<FoodRecord> {
-    const updated = await prisma.alimento.update({
+    const updated = await this.db.alimento.update({
       where: {
         id: params.id,
         contaId: params.contaId,
@@ -404,24 +368,24 @@ export class PrismaFoodRepository implements IFoodRepository {
   public async splitAndOpenLotAtomically(
     params: SplitAndOpenFoodLotParams,
   ): Promise<SplitAndOpenFoodLotResult> {
-    return prisma.$transaction(async (tx) => {
-      const remainingClosed = await tx.alimento.update({
+    return this.db.$transaction(async (tx) => {
+      const decrementResult = await tx.alimento.updateMany({
         where: {
           id: params.closedLotId,
           contaId: params.contaId,
+          quantidade: { gte: params.quantidadeAberta },
         },
         data: {
-          quantidade: params.novaQuantidadeFechada,
-        },
-        include: {
-          categoria: true,
-          _count: {
-            select: {
-              movimentacoes: true,
-            },
-          },
+          quantidade: { decrement: params.quantidadeAberta },
         },
       });
+
+      if (decrementResult.count === 0) {
+        throw new ConflictError(
+          'Saldo insuficiente para registrar a abertura.',
+          'INSUFFICIENT_STOCK',
+        );
+      }
 
       const opened = await tx.alimento.create({
         data: {
@@ -439,6 +403,28 @@ export class PrismaFoodRepository implements IFoodRepository {
           categoria: true,
         },
       });
+
+      const remainingClosed = await tx.alimento.findFirst({
+        where: {
+          id: params.closedLotId,
+          contaId: params.contaId,
+        },
+        include: {
+          categoria: true,
+          _count: {
+            select: {
+              movimentacoes: true,
+            },
+          },
+        },
+      });
+
+      if (!remainingClosed) {
+        throw new ConflictError(
+          'Saldo insuficiente para registrar a abertura.',
+          'INSUFFICIENT_STOCK',
+        );
+      }
 
       return {
         openedLot: mapPrismaAlimentoToFoodRecord(opened),

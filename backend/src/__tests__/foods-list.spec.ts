@@ -245,7 +245,7 @@ class InMemoryFoodAndMovementStore implements IFoodRepository, IMovementReposito
     }
     const remainingClosedLot: FoodRecord = {
       ...existing,
-      quantidade: params.novaQuantidadeFechada,
+      quantidade: existing.quantidade - params.quantidadeAberta,
       possuiMovimentacoes: this.countMovementsForFood(existing.id) > 0,
     };
     const openedLot: FoodRecord = {
@@ -287,7 +287,7 @@ class InMemoryFoodAndMovementStore implements IFoodRepository, IMovementReposito
 
     const updatedFood: FoodRecord = {
       ...existing,
-      quantidade: params.novaQuantidadeAlimento,
+      quantidade: existing.quantidade - params.quantidadeBaixa,
       possuiMovimentacoes: true,
     };
     this.foods.set(updatedFood.id, updatedFood);

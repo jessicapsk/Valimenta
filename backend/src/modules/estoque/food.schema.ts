@@ -1,7 +1,6 @@
 import { z } from 'zod';
+import { INVALID_QUANTITY_MESSAGE, ISO_DATE_REGEX } from '../../shared/validation/constants.js';
 
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-const INVALID_QUANTITY_MESSAGE = 'A quantidade deve ser um número inteiro igual ou superior a 1.';
 const INVALID_SHELF_LIFE_MESSAGE =
   'O prazo após abertura deve ser um número inteiro igual ou superior a 1 dia.';
 

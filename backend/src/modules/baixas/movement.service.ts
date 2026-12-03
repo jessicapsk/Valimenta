@@ -3,10 +3,12 @@ import {
   ValidadeCalculatorEngine,
   validadeCalculatorEngine,
 } from '../estoque/domain/validade-calculator.engine.js';
-import type { FoodRecord, IFoodRepository } from '../estoque/food.repository.js';
+import { toFoodItemDto } from '../estoque/food.mapper.js';
+import type { IFoodRepository } from '../estoque/food.repository.js';
 import type { FoodItemDto } from '../estoque/food.schema.js';
+import type { MotivoDescarte } from './domain/movement.types.js';
 import type { IMovementRepository, MovementRecord } from './movement.repository.js';
-import type { MotivoDescarte, MovementItemDto, RegisterMovementInput } from './movement.schema.js';
+import type { MovementItemDto, RegisterMovementInput } from './movement.schema.js';
 
 export interface RegisterMovementResult {
   movement: MovementItemDto;
@@ -52,32 +54,6 @@ export class MovementService {
       descricaoOutro: record.descricaoOutro,
       nomeSnapshot: record.nomeSnapshot,
       categoriaSnapshot: record.categoriaSnapshot,
-    };
-  }
-
-  private toFoodDto(record: FoodRecord, serverDate: string): FoodItemDto {
-    const avaliacao = this.calculator.avaliarSituacaoValidade(record.dataLimiteEfetiva, serverDate);
-    return {
-      id: record.id,
-      contaId: record.contaId,
-      nome: record.nome,
-      categoria: {
-        id: record.categoria.id,
-        nome: record.categoria.nome,
-        prazoPadraoDias: record.categoria.prazoPadraoDias,
-      },
-      quantidade: record.quantidade,
-      estado: record.estado,
-      validadeOriginal: record.validadeOriginal,
-      dataAbertura: record.dataAbertura,
-      prazoAberturaDias: record.prazoAberturaDias,
-      dataLimiteEfetiva: record.dataLimiteEfetiva,
-      situacao: avaliacao.situacao,
-      diasRestantes: avaliacao.diasRestantes,
-      emAlerta: avaliacao.emAlerta,
-      possuiMovimentacoes: true,
-      criadoEm: record.criadoEm.toISOString(),
-      atualizadoEm: record.atualizadoEm.toISOString(),
     };
   }
 
@@ -132,12 +108,9 @@ export class MovementService {
       }
     }
 
-    const novaQuantidade = food.quantidade - input.quantidade;
-
     const { movement, updatedFood } = await this.movementRepository.registerMovementAtomically({
       contaId,
       alimentoId: food.id,
-      novaQuantidadeAlimento: novaQuantidade,
       tipo: input.tipo,
       quantidadeBaixa: input.quantidade,
       motivoDescarte,
@@ -148,7 +121,7 @@ export class MovementService {
 
     return {
       movement: this.toMovementDto(movement),
-      updatedFood: this.toFoodDto(updatedFood, serverDate),
+      updatedFood: toFoodItemDto(updatedFood, serverDate, this.calculator),
       isDepleted: updatedFood.quantidade === 0,
       serverDate,
     };

@@ -1,4 +1,5 @@
-import { ApiError } from '../../auth/api/auth.api.ts';
+import { apiRequest } from '../../../shared/api/http-client.ts';
+import type { ApiErrorPayload } from '../../../shared/api/http-client.ts';
 import type { FoodItemDTO } from '../../estoque/api/foods.api.ts';
 
 export type TipoMovimentacao = 'CONSUMO' | 'DESCARTE';
@@ -33,43 +34,33 @@ export interface RegisterMovementResponse {
   serverDate: string;
 }
 
-const API_BASE_URL = 'http://localhost:3333';
+interface RegisterMovementPayload extends ApiErrorPayload {
+  movement?: MovementItemDTO;
+  updatedFood?: FoodItemDTO;
+  isDepleted?: boolean;
+  serverDate?: string;
+}
 
-export async function registerMovement(
+export function registerMovement(
   foodId: string,
   input: RegisterMovementInput,
   fetchImpl: typeof fetch = fetch,
 ): Promise<RegisterMovementResponse> {
-  const response = await fetchImpl(`${API_BASE_URL}/api/foods/${foodId}/movements`, {
+  return apiRequest<RegisterMovementPayload, RegisterMovementResponse>({
+    path: `/api/foods/${foodId}/movements`,
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: JSON.stringify(input),
+    body: input,
+    fetchImpl,
+    fallbackMessage: 'Não foi possível registrar a baixa do alimento.',
+    fallbackCode: 'REGISTER_MOVEMENT_ERROR',
+    map: ({ movement, updatedFood, isDepleted, serverDate }) =>
+      movement && updatedFood && serverDate
+        ? {
+            movement,
+            updatedFood,
+            isDepleted: isDepleted ?? updatedFood.quantidade === 0,
+            serverDate,
+          }
+        : null,
   });
-
-  const data = (await response.json()) as {
-    movement?: MovementItemDTO;
-    updatedFood?: FoodItemDTO;
-    isDepleted?: boolean;
-    serverDate?: string;
-    message?: string;
-    code?: string;
-  };
-
-  if (!response.ok || !data.movement || !data.updatedFood || !data.serverDate) {
-    throw new ApiError(
-      data.message ?? 'Não foi possível registrar a baixa do alimento.',
-      response.status,
-      data.code ?? 'REGISTER_MOVEMENT_ERROR',
-    );
-  }
-
-  return {
-    movement: data.movement,
-    updatedFood: data.updatedFood,
-    isDepleted: data.isDepleted ?? data.updatedFood.quantidade === 0,
-    serverDate: data.serverDate,
-  };
 }

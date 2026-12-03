@@ -1,4 +1,5 @@
-import { ApiError } from '../../auth/api/auth.api.ts';
+import { apiRequest } from '../../../shared/api/http-client.ts';
+import type { ApiErrorPayload } from '../../../shared/api/http-client.ts';
 
 export type EstadoAlimento = 'FECHADO' | 'ABERTO';
 
@@ -99,38 +100,39 @@ export interface CorrectOpeningDateResponse {
   serverDate: string;
 }
 
-const API_BASE_URL = 'http://localhost:3333';
-
-export async function fetchCategories(
-  fetchImpl: typeof fetch = fetch,
-): Promise<ListCategoriesResponse> {
-  const response = await fetchImpl(`${API_BASE_URL}/api/categories`, {
-    method: 'GET',
-    credentials: 'include',
-  });
-
-  const data = (await response.json()) as {
-    categories?: CategoryDTO[];
-    serverDate?: string;
-    message?: string;
-    code?: string;
-  };
-
-  if (!response.ok || !data.categories || !data.serverDate) {
-    throw new ApiError(
-      data.message ?? 'Não foi possível carregar as categorias.',
-      response.status,
-      data.code ?? 'CATEGORIES_LOAD_ERROR',
-    );
-  }
-
-  return {
-    categories: data.categories,
-    serverDate: data.serverDate,
-  };
+interface CategoriesPayload extends ApiErrorPayload {
+  categories?: CategoryDTO[];
+  serverDate?: string;
 }
 
-export async function fetchFoods(
+interface FoodsPayload extends ApiErrorPayload {
+  foods?: FoodItemDTO[];
+  serverDate?: string;
+}
+
+interface FoodPayload extends ApiErrorPayload {
+  food?: FoodItemDTO;
+  serverDate?: string;
+}
+
+interface OpenFoodPayload extends ApiErrorPayload {
+  openedFood?: FoodItemDTO;
+  remainingClosedFood?: FoodItemDTO | null;
+  serverDate?: string;
+}
+
+export function fetchCategories(fetchImpl: typeof fetch = fetch): Promise<ListCategoriesResponse> {
+  return apiRequest<CategoriesPayload, ListCategoriesResponse>({
+    path: '/api/categories',
+    fetchImpl,
+    fallbackMessage: 'Não foi possível carregar as categorias.',
+    fallbackCode: 'CATEGORIES_LOAD_ERROR',
+    map: ({ categories, serverDate }) =>
+      categories && serverDate ? { categories, serverDate } : null,
+  });
+}
+
+export function fetchFoods(
   filters: FoodListFilters = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<ListFoodsResponse> {
@@ -146,169 +148,82 @@ export async function fetchFoods(
     params.set('search', search);
   }
   const queryString = params.toString();
-  const response = await fetchImpl(
-    `${API_BASE_URL}/api/foods${queryString ? `?${queryString}` : ''}`,
-    {
-      method: 'GET',
-      credentials: 'include',
-    },
-  );
 
-  const data = (await response.json()) as {
-    foods?: FoodItemDTO[];
-    serverDate?: string;
-    message?: string;
-    code?: string;
-  };
-
-  if (!response.ok || !data.foods || !data.serverDate) {
-    throw new ApiError(
-      data.message ?? 'Não foi possível carregar os alimentos.',
-      response.status,
-      data.code ?? 'LIST_FOODS_ERROR',
-    );
-  }
-
-  return { foods: data.foods, serverDate: data.serverDate };
+  return apiRequest<FoodsPayload, ListFoodsResponse>({
+    path: `/api/foods${queryString ? `?${queryString}` : ''}`,
+    fetchImpl,
+    fallbackMessage: 'Não foi possível carregar os alimentos.',
+    fallbackCode: 'LIST_FOODS_ERROR',
+    map: ({ foods, serverDate }) => (foods && serverDate ? { foods, serverDate } : null),
+  });
 }
 
-export async function createFood(
+export function createFood(
   input: CreateFoodInput,
   fetchImpl: typeof fetch = fetch,
 ): Promise<CreateFoodResponse> {
-  const response = await fetchImpl(`${API_BASE_URL}/api/foods`, {
+  return apiRequest<FoodPayload, CreateFoodResponse>({
+    path: '/api/foods',
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: JSON.stringify(input),
+    body: input,
+    fetchImpl,
+    fallbackMessage: 'Não foi possível cadastrar o alimento.',
+    fallbackCode: 'CREATE_FOOD_ERROR',
+    map: ({ food, serverDate }) => (food && serverDate ? { food, serverDate } : null),
   });
-
-  const data = (await response.json()) as {
-    food?: FoodItemDTO;
-    serverDate?: string;
-    message?: string;
-    code?: string;
-  };
-
-  if (!response.ok || !data.food || !data.serverDate) {
-    throw new ApiError(
-      data.message ?? 'Não foi possível cadastrar o alimento.',
-      response.status,
-      data.code ?? 'CREATE_FOOD_ERROR',
-    );
-  }
-
-  return {
-    food: data.food,
-    serverDate: data.serverDate,
-  };
 }
 
-export async function openFood(
+export function openFood(
   foodId: string,
   input: OpenFoodInput,
   fetchImpl: typeof fetch = fetch,
 ): Promise<OpenFoodResponse> {
-  const response = await fetchImpl(`${API_BASE_URL}/api/foods/${foodId}/open`, {
+  return apiRequest<OpenFoodPayload, OpenFoodResponse>({
+    path: `/api/foods/${foodId}/open`,
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: JSON.stringify(input),
+    body: input,
+    fetchImpl,
+    fallbackMessage: 'Não foi possível registrar a abertura do alimento.',
+    fallbackCode: 'OPEN_FOOD_ERROR',
+    map: ({ openedFood, remainingClosedFood, serverDate }) =>
+      openedFood && serverDate
+        ? {
+            openedFood,
+            remainingClosedFood: remainingClosedFood ?? null,
+            serverDate,
+          }
+        : null,
   });
-
-  const data = (await response.json()) as {
-    openedFood?: FoodItemDTO;
-    remainingClosedFood?: FoodItemDTO | null;
-    serverDate?: string;
-    message?: string;
-    code?: string;
-  };
-
-  if (!response.ok || !data.openedFood || !data.serverDate) {
-    throw new ApiError(
-      data.message ?? 'Não foi possível registrar a abertura do alimento.',
-      response.status,
-      data.code ?? 'OPEN_FOOD_ERROR',
-    );
-  }
-
-  return {
-    openedFood: data.openedFood,
-    remainingClosedFood: data.remainingClosedFood ?? null,
-    serverDate: data.serverDate,
-  };
 }
 
-export async function updateFood(
+export function updateFood(
   foodId: string,
   input: UpdateFoodInput,
   fetchImpl: typeof fetch = fetch,
 ): Promise<UpdateFoodResponse> {
-  const response = await fetchImpl(`${API_BASE_URL}/api/foods/${foodId}`, {
+  return apiRequest<FoodPayload, UpdateFoodResponse>({
+    path: `/api/foods/${foodId}`,
     method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: JSON.stringify(input),
+    body: input,
+    fetchImpl,
+    fallbackMessage: 'Não foi possível editar o alimento.',
+    fallbackCode: 'UPDATE_FOOD_ERROR',
+    map: ({ food, serverDate }) => (food && serverDate ? { food, serverDate } : null),
   });
-
-  const data = (await response.json()) as {
-    food?: FoodItemDTO;
-    serverDate?: string;
-    message?: string;
-    code?: string;
-  };
-
-  if (!response.ok || !data.food || !data.serverDate) {
-    throw new ApiError(
-      data.message ?? 'Não foi possível editar o alimento.',
-      response.status,
-      data.code ?? 'UPDATE_FOOD_ERROR',
-    );
-  }
-
-  return {
-    food: data.food,
-    serverDate: data.serverDate,
-  };
 }
 
-export async function correctOpeningDate(
+export function correctOpeningDate(
   foodId: string,
   input: CorrectOpeningDateInput,
   fetchImpl: typeof fetch = fetch,
 ): Promise<CorrectOpeningDateResponse> {
-  const response = await fetchImpl(`${API_BASE_URL}/api/foods/${foodId}/opening-date`, {
+  return apiRequest<FoodPayload, CorrectOpeningDateResponse>({
+    path: `/api/foods/${foodId}/opening-date`,
     method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    credentials: 'include',
-    body: JSON.stringify(input),
+    body: input,
+    fetchImpl,
+    fallbackMessage: 'Não foi possível corrigir a data de abertura.',
+    fallbackCode: 'CORRECT_OPENING_DATE_ERROR',
+    map: ({ food, serverDate }) => (food && serverDate ? { food, serverDate } : null),
   });
-
-  const data = (await response.json()) as {
-    food?: FoodItemDTO;
-    serverDate?: string;
-    message?: string;
-    code?: string;
-  };
-
-  if (!response.ok || !data.food || !data.serverDate) {
-    throw new ApiError(
-      data.message ?? 'Não foi possível corrigir a data de abertura.',
-      response.status,
-      data.code ?? 'CORRECT_OPENING_DATE_ERROR',
-    );
-  }
-
-  return {
-    food: data.food,
-    serverDate: data.serverDate,
-  };
 }

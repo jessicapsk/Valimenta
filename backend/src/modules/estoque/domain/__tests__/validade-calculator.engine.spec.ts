@@ -6,7 +6,7 @@ import {
   obterDataReferenciaServidor,
   parsePureDateToUtcMs,
 } from '../../../../shared/date/server-date.js';
-import { BusinessRuleError } from '../../../../shared/domain/errors.js';
+import { ValidationDomainError } from '../../../../shared/domain/errors.js';
 import {
   ValidadeCalculatorEngine,
   validadeCalculatorEngine,
@@ -49,9 +49,9 @@ describe('ValidadeCalculatorEngine & Pure Server Date (RN01 a RN04, RN10, RN12, 
       expect(() => engine.validarDataAberturaNaoFutura('2026-10-05', '2026-10-08')).not.toThrow();
     });
 
-    it('deve bloquear data de abertura futura com BusinessRuleError e mensagem oficial da RN10', () => {
+    it('deve bloquear data de abertura futura com ValidationDomainError e mensagem oficial da RN10', () => {
       expect(() => engine.validarDataAberturaNaoFutura('2026-10-09', '2026-10-08')).toThrowError(
-        BusinessRuleError,
+        ValidationDomainError,
       );
 
       expect(() => engine.validarDataAberturaNaoFutura('2026-10-09', '2026-10-08')).toThrow(
@@ -68,13 +68,13 @@ describe('ValidadeCalculatorEngine & Pure Server Date (RN01 a RN04, RN10, RN12, 
 
     it('deve rejeitar prazoDias menor que 1 ou decimal em calcularDataLimitePosAbertura', () => {
       expect(() => engine.calcularDataLimitePosAbertura('2026-10-08', 0)).toThrowError(
-        BusinessRuleError,
+        ValidationDomainError,
       );
       expect(() => engine.calcularDataLimitePosAbertura('2026-10-08', -2)).toThrowError(
-        BusinessRuleError,
+        ValidationDomainError,
       );
       expect(() => engine.calcularDataLimitePosAbertura('2026-10-08', 1.5)).toThrowError(
-        BusinessRuleError,
+        ValidationDomainError,
       );
     });
 

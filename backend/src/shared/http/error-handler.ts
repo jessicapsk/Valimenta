@@ -1,18 +1,51 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import { ZodError } from 'zod';
-import { DomainError } from '../domain/errors.js';
+import {
+  BusinessRuleError,
+  ConflictError,
+  DomainError,
+  MethodNotAllowedError,
+  ResourceNotFoundError,
+  UnauthorizedError,
+  ValidationDomainError,
+} from '../domain/errors.js';
+
+function resolveDomainStatusCode(error: DomainError): number | null {
+  if (error instanceof ValidationDomainError) {
+    return 400;
+  }
+  if (error instanceof UnauthorizedError) {
+    return 401;
+  }
+  if (error instanceof ResourceNotFoundError) {
+    return 404;
+  }
+  if (error instanceof MethodNotAllowedError) {
+    return 405;
+  }
+  if (error instanceof ConflictError) {
+    return 409;
+  }
+  if (error instanceof BusinessRuleError) {
+    return 422;
+  }
+  return null;
+}
 
 export function globalErrorHandler(
   error: FastifyError | Error,
-  _request: FastifyRequest,
+  request: FastifyRequest,
   reply: FastifyReply,
 ) {
   if (error instanceof DomainError) {
-    return reply.status(error.statusCode).send({
-      code: error.code,
-      message: error.message,
-    });
+    const statusCode = resolveDomainStatusCode(error);
+    if (statusCode !== null) {
+      return reply.status(statusCode).send({
+        code: error.code,
+        message: error.message,
+      });
+    }
   }
 
   if (hasZodFastifySchemaValidationErrors(error)) {
@@ -32,6 +65,8 @@ export function globalErrorHandler(
       issues: error.issues,
     });
   }
+
+  request.log.error({ err: error }, 'Erro não tratado');
 
   return reply.status(500).send({
     code: 'INTERNAL_SERVER_ERROR',

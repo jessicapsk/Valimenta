@@ -42,6 +42,16 @@ export function formatUtcMsToPureDate(utcMs: number): string {
 }
 
 /**
+ * Converte um `Date` para string de data pura `YYYY-MM-DD`, descartando o componente
+ * de horário em UTC (evita deslocamento de fuso — RN01, RN10, RN16).
+ */
+export function toPureDate(date: Date): string {
+  return formatUtcMsToPureDate(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
+}
+
+/**
  * Calcula a diferença inteira em dias de calendário entre duas datas puras `YYYY-MM-DD`:
  * `targetDate - referenceDate`.
  */

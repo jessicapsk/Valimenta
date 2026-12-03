@@ -8,7 +8,8 @@ import {
   ValidadeCalculatorEngine,
   validadeCalculatorEngine,
 } from './domain/validade-calculator.engine.js';
-import type { FoodRecord, IFoodRepository } from './food.repository.js';
+import { toFoodItemDto } from './food.mapper.js';
+import type { IFoodRepository } from './food.repository.js';
 import type {
   CategoryDto,
   CorrectOpeningDateInput,
@@ -93,33 +94,6 @@ export class FoodService {
     }
   }
 
-  private toFoodItemDto(record: FoodRecord, serverDate: string): FoodItemDto {
-    const avaliacao = this.calculator.avaliarSituacaoValidade(record.dataLimiteEfetiva, serverDate);
-
-    return {
-      id: record.id,
-      contaId: record.contaId,
-      nome: record.nome,
-      categoria: {
-        id: record.categoria.id,
-        nome: record.categoria.nome,
-        prazoPadraoDias: record.categoria.prazoPadraoDias,
-      },
-      quantidade: record.quantidade,
-      estado: record.estado,
-      validadeOriginal: record.validadeOriginal,
-      dataAbertura: record.dataAbertura,
-      prazoAberturaDias: record.prazoAberturaDias,
-      dataLimiteEfetiva: record.dataLimiteEfetiva,
-      situacao: avaliacao.situacao,
-      diasRestantes: avaliacao.diasRestantes,
-      emAlerta: avaliacao.emAlerta,
-      possuiMovimentacoes: record.possuiMovimentacoes ?? false,
-      criadoEm: record.criadoEm.toISOString(),
-      atualizadoEm: record.atualizadoEm.toISOString(),
-    };
-  }
-
   /**
    * Lista alimentos ativos (`quantidade >= 1`) da conta autenticada (RN17), combinando
    * de forma cumulativa os filtros opcionais por estado físico (RN05), categoria (RN13)
@@ -148,7 +122,7 @@ export class FoodService {
     });
 
     return {
-      foods: sortedRecords.map((record) => this.toFoodItemDto(record, serverDate)),
+      foods: sortedRecords.map((record) => toFoodItemDto(record, serverDate, this.calculator)),
       serverDate,
     };
   }
@@ -204,7 +178,6 @@ export class FoodService {
       throw new BusinessRuleError(
         'A data informada já está vencida. Deseja cadastrar este alimento mesmo assim?',
         'EXPIRED_CONFIRMATION_REQUIRED',
-        422,
       );
     }
 
@@ -237,7 +210,7 @@ export class FoodService {
         });
 
     return {
-      food: this.toFoodItemDto(savedRecord, serverDate),
+      food: toFoodItemDto(savedRecord, serverDate, this.calculator),
       serverDate,
     };
   }
@@ -263,7 +236,7 @@ export class FoodService {
     }
 
     if (food.estado === 'ABERTO') {
-      throw new BusinessRuleError('Este alimento já se encontra aberto.', 'FOOD_ALREADY_OPEN', 422);
+      throw new BusinessRuleError('Este alimento já se encontra aberto.', 'FOOD_ALREADY_OPEN');
     }
 
     if (input.quantidade > food.quantidade) {
@@ -293,7 +266,7 @@ export class FoodService {
       });
 
       return {
-        openedFood: this.toFoodItemDto(openedRecord, serverDate),
+        openedFood: toFoodItemDto(openedRecord, serverDate, this.calculator),
         remainingClosedFood: null,
         serverDate,
       };
@@ -302,7 +275,6 @@ export class FoodService {
     const { openedLot, remainingClosedLot } = await this.foodRepository.splitAndOpenLotAtomically({
       contaId,
       closedLotId: food.id,
-      novaQuantidadeFechada: food.quantidade - input.quantidade,
       quantidadeAberta: input.quantidade,
       categoriaId: food.categoriaId,
       nome: food.nome,
@@ -313,8 +285,8 @@ export class FoodService {
     });
 
     return {
-      openedFood: this.toFoodItemDto(openedLot, serverDate),
-      remainingClosedFood: this.toFoodItemDto(remainingClosedLot, serverDate),
+      openedFood: toFoodItemDto(openedLot, serverDate, this.calculator),
+      remainingClosedFood: toFoodItemDto(remainingClosedLot, serverDate, this.calculator),
       serverDate,
     };
   }
@@ -335,7 +307,6 @@ export class FoodService {
       throw new BusinessRuleError(
         'Apenas alimentos abertos permitem correção da data de abertura.',
         'FOOD_NOT_OPEN',
-        422,
       );
     }
 
@@ -357,7 +328,7 @@ export class FoodService {
     });
 
     return {
-      food: this.toFoodItemDto(updatedFood, serverDate),
+      food: toFoodItemDto(updatedFood, serverDate, this.calculator),
       serverDate,
     };
   }
@@ -378,7 +349,6 @@ export class FoodService {
       throw new BusinessRuleError(
         'Um alimento aberto não pode retornar ao estado fechado.',
         'CANNOT_REVERT_TO_CLOSED',
-        422,
       );
     }
 
@@ -386,7 +356,6 @@ export class FoodService {
       throw new BusinessRuleError(
         'A quantidade não pode ser alterada diretamente após o registro de movimentações. Utilize a opção de baixa.',
         'QUANTITY_LOCKED_BY_MOVEMENTS',
-        422,
       );
     }
 
@@ -443,7 +412,7 @@ export class FoodService {
     });
 
     return {
-      food: this.toFoodItemDto(updatedFood, serverDate),
+      food: toFoodItemDto(updatedFood, serverDate, this.calculator),
       serverDate,
     };
   }
