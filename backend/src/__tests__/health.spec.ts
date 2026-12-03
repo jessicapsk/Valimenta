@@ -1,11 +1,22 @@
-import { describe, expect, it } from 'vitest';
+import type { PrismaClient } from '@prisma/client';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
 import { parseEnv } from '../config/env.js';
 import { BusinessRuleError } from '../shared/domain/errors.js';
+import { HealthService } from '../shared/http/health.service.js';
+
+function createHealthDbMock(queryRawImpl: () => Promise<unknown>): PrismaClient {
+  return {
+    $queryRaw: vi.fn(queryRawImpl),
+  } as unknown as PrismaClient;
+}
 
 describe('Healthcheck & Foundation (Issue #22)', () => {
-  it('GET /api/health deve retornar HTTP 200 com status ok e serverDate no formato YYYY-MM-DD (RN16)', async () => {
-    const app = await buildApp();
+  it('GET /api/health deve retornar HTTP 200 com status ok e serverDate no formato YYYY-MM-DD após consultar o banco (RN16)', async () => {
+    const db = createHealthDbMock(async () => 1);
+    const app = await buildApp({
+      healthService: new HealthService(db),
+    });
 
     const response = await app.inject({
       method: 'GET',
@@ -16,12 +27,38 @@ describe('Healthcheck & Foundation (Issue #22)', () => {
     const body = response.json<{ status: string; serverDate: string }>();
     expect(body.status).toBe('ok');
     expect(body.serverDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(db.$queryRaw).toHaveBeenCalledTimes(1);
+
+    await app.close();
+  });
+
+  it('GET /api/health deve retornar HTTP 503 quando a consulta ao banco falhar', async () => {
+    const db = createHealthDbMock(async () => {
+      throw new Error('db unavailable');
+    });
+    const app = await buildApp({
+      healthService: new HealthService(db),
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/health',
+    });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toEqual({
+      code: 'DATABASE_UNAVAILABLE',
+      message: 'Não foi possível conectar ao banco de dados.',
+    });
+    expect(db.$queryRaw).toHaveBeenCalledTimes(1);
 
     await app.close();
   });
 
   it('Global Error Handler deve traduzir DomainError para o status HTTP correspondente sem try/catch no controller', async () => {
-    const app = await buildApp();
+    const app = await buildApp({
+      healthService: new HealthService(createHealthDbMock(async () => 1)),
+    });
     app.get('/api/test-domain-error', async () => {
       throw new BusinessRuleError('Violação simulada de regra de domínio.', 'TEST_RULE');
     });

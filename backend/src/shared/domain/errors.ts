@@ -46,3 +46,9 @@ export class ConflictError extends DomainError {
     super(message, code);
   }
 }
+
+export class ServiceUnavailableError extends DomainError {
+  constructor(message = 'Serviço indisponível.', code = 'SERVICE_UNAVAILABLE') {
+    super(message, code);
+  }
+}
