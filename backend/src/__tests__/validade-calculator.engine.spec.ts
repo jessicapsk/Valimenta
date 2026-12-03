@@ -5,12 +5,12 @@ import {
   formatUtcMsToPureDate,
   obterDataReferenciaServidor,
   parsePureDateToUtcMs,
-} from '../../../../shared/date/server-date.js';
-import { ValidationDomainError } from '../../../../shared/domain/errors.js';
+} from '../shared/date/server-date.js';
+import { ValidationDomainError } from '../shared/domain/errors.js';
 import {
   ValidadeCalculatorEngine,
   validadeCalculatorEngine,
-} from '../validade-calculator.engine.js';
+} from '../modules/estoque/domain/validade-calculator.engine.js';
 
 describe('ValidadeCalculatorEngine & Pure Server Date (RN01 a RN04, RN10, RN12, RN16)', () => {
   const engine = new ValidadeCalculatorEngine();
