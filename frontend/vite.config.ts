@@ -12,5 +12,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: false,
     include: ['src/**/*.spec.tsx', 'src/**/*.spec.ts'],
+    env: {
+      VITE_API_URL: 'http://localhost:3333',
+    },
   },
 });

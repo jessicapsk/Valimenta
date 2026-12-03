@@ -30,7 +30,7 @@ import { FoodService } from './modules/estoque/food.service.js';
 import { globalErrorHandler } from './shared/http/error-handler.js';
 import { healthRoutes } from './shared/http/health.controller.js';
 import { HealthService } from './shared/http/health.service.js';
-import { openApiDocument } from './shared/http/openapi.js';
+import { buildOpenApiDocument } from './shared/http/openapi.js';
 
 export interface BuildAppOptions {
   env?: Partial<EnvConfig>;
@@ -64,7 +64,7 @@ export async function buildApp(
   app.setErrorHandler(globalErrorHandler);
 
   await app.register(swagger, {
-    openapi: openApiDocument,
+    openapi: buildOpenApiDocument(env),
     transform: jsonSchemaTransform,
   });
 

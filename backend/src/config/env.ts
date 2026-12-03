@@ -6,6 +6,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL é obrigatória.'),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET deve ter ao menos 16 caracteres.'),
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
+  API_BASE_URL: z.string().url().default('http://localhost:3333'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
@@ -23,6 +24,7 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
       rawEnv.JWT_SECRET ??
       (rawEnv.NODE_ENV === 'test' ? 'valimenta-test-jwt-secret-min-32-chars' : undefined),
     FRONTEND_ORIGIN: rawEnv.FRONTEND_ORIGIN ?? 'http://localhost:5173',
+    API_BASE_URL: rawEnv.API_BASE_URL ?? 'http://localhost:3333',
   });
 
   if (!parsed.success) {

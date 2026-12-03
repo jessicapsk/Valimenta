@@ -86,4 +86,19 @@ describe('Healthcheck & Foundation (Issue #22)', () => {
       }),
     ).toThrow(/Falha na validação das variáveis de ambiente/);
   });
+
+  it('buildOpenApiDocument deve refletir API_BASE_URL configurado no ambiente', async () => {
+    const { buildOpenApiDocument } = await import('../shared/http/openapi.js');
+    const doc = buildOpenApiDocument(
+      parseEnv({
+        NODE_ENV: 'test',
+        DATABASE_URL:
+          'postgresql://valimenta:valimenta_test_pass@localhost:5432/valimenta_test_db?schema=public',
+        JWT_SECRET: 'valimenta-test-jwt-secret-min-32-chars',
+        API_BASE_URL: 'https://api.valimenta.example',
+      }),
+    );
+
+    expect(doc.servers?.[0]?.url).toBe('https://api.valimenta.example');
+  });
 });
