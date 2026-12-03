@@ -21,6 +21,10 @@ export class SessionManager {
     this.isProduction = options.isProduction;
   }
 
+  private get sameSite(): 'none' | 'lax' {
+    return this.isProduction ? 'none' : 'lax';
+  }
+
   public async issueSessionCookie(
     reply: FastifyReply,
     user: AuthenticatedUserPayload,
@@ -37,7 +41,7 @@ export class SessionManager {
     reply.setCookie(SESSION_COOKIE_NAME, token, {
       path: '/',
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: this.sameSite,
       secure: this.isProduction,
       maxAge: typeof expiresIn === 'number' ? expiresIn : SESSION_MAX_AGE_SECONDS,
     });
@@ -49,7 +53,7 @@ export class SessionManager {
     reply.clearCookie(SESSION_COOKIE_NAME, {
       path: '/',
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: this.sameSite,
       secure: this.isProduction,
     });
   }

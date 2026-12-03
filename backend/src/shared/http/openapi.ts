@@ -16,7 +16,7 @@ export function buildOpenApiDocument(env: EnvConfig = parseEnv()): OpenApiDocume
         'API REST do Valimenta — Sistema de Controle Doméstico de Validade de Alimentos.',
         '',
         '**Autenticação:** após `POST /api/auth/register` ou `POST /api/auth/login`, o servidor',
-        `grava um JWT em Cookie HttpOnly \`${SESSION_COOKIE_NAME}\` (escopo \`/\`, SameSite=Lax).` +
+        `grava um JWT em Cookie HttpOnly \`${SESSION_COOKIE_NAME}\` (escopo \`/\`, SameSite=Lax em dev; SameSite=None; Secure em produção).` +
           ' Os endpoints protegidos exigem esse cookie; `contaId` nunca é aceito',
         'no body, query ou params (RN17, RNF06).',
         '',
