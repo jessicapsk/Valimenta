@@ -27,14 +27,17 @@ export interface ApiRequestConfig<TPayload extends ApiErrorPayload, TResult> {
   map: (payload: TPayload) => TResult | null;
 }
 
-const DEFAULT_API_BASE_URL = 'http://localhost:3333';
-
 function resolveApiBaseUrl(): string {
   const configuredUrl = import.meta.env.VITE_API_URL;
-  if (typeof configuredUrl === 'string' && configuredUrl.trim().length > 0) {
-    return configuredUrl.trim().replace(/\/+$/, '');
+  if (typeof configuredUrl !== 'string' || configuredUrl.trim().length === 0) {
+    throw new ApiError(
+      'VITE_API_URL não está configurada. Defina a URL base da API no ambiente do frontend.',
+      500,
+      'MISSING_API_BASE_URL',
+    );
   }
-  return DEFAULT_API_BASE_URL;
+
+  return configuredUrl.trim().replace(/\/+$/, '');
 }
 
 function buildRequestInit(method: HttpMethod, body: unknown): RequestInit {
