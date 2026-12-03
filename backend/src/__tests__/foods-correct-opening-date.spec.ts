@@ -218,7 +218,7 @@ class InMemoryFoodRepository implements IFoodRepository {
     }
     const remainingClosedLot: FoodRecord = {
       ...existing,
-      quantidade: params.novaQuantidadeFechada,
+      quantidade: existing.quantidade - params.quantidadeAberta,
     };
     const openedLot: FoodRecord = {
       ...existing,
@@ -251,7 +251,7 @@ class InMemoryMovementRepository implements IMovementRepository {
 
     const updatedFood: FoodRecord = {
       ...existingFood,
-      quantidade: params.novaQuantidadeAlimento,
+      quantidade: existingFood.quantidade - params.quantidadeBaixa,
       possuiMovimentacoes: true,
     };
     this.foodRepository.foods.set(updatedFood.id, updatedFood);

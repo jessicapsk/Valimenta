@@ -22,6 +22,7 @@ import type {
   UpdateOpeningDateParams,
 } from '../modules/estoque/food.repository.js';
 import { CATEGORIAS_FIXAS_CATALOGO } from '../shared/database/categories-catalog.js';
+import { ConflictError } from '../shared/domain/errors.js';
 
 class InMemoryAccountRepository implements IAccountRepository {
   private readonly accounts = new Map<string, AccountRecord>();
@@ -61,6 +62,7 @@ class TransactionalInMemoryFoodRepository implements IFoodRepository {
 
   public readonly foods = new Map<string, FoodRecord>();
   public simulateFailureOnSplitCreate = false;
+  public beforeSplit?: () => void;
 
   public async listCategories(): Promise<CategoryRecord[]> {
     return [...this.categories].sort((a, b) => a.nome.localeCompare(b.nome));
@@ -204,14 +206,23 @@ class TransactionalInMemoryFoodRepository implements IFoodRepository {
     const snapshot = new Map(this.foods);
 
     try {
+      this.beforeSplit?.();
+
       const existing = this.foods.get(params.closedLotId);
       if (!existing || existing.contaId !== params.contaId) {
         throw new Error('Lote fechado não encontrado.');
       }
 
+      if (existing.quantidade < params.quantidadeAberta) {
+        throw new ConflictError(
+          'Saldo insuficiente para registrar a abertura.',
+          'INSUFFICIENT_STOCK',
+        );
+      }
+
       const remainingClosedLot: FoodRecord = {
         ...existing,
-        quantidade: params.novaQuantidadeFechada,
+        quantidade: existing.quantidade - params.quantidadeAberta,
         atualizadoEm: new Date('2026-10-08T12:15:00.000Z'),
       };
       this.foods.set(remainingClosedLot.id, remainingClosedLot);
@@ -572,6 +583,44 @@ describe('POST /api/foods/:id/open — US06 Registrar Abertura (Issue #34)', () 
 
     expect(failedSplit.statusCode).toBe(500);
     // Saldo original permanece intacto com 4 unidades fechadas
+    expect(foodRepository.foods.size).toBe(1);
+    expect(foodRepository.foods.get(id)).toMatchObject({
+      quantidade: 4,
+      estado: 'FECHADO',
+    });
+  });
+
+  it('Atomicidade Transacional (RNF05): deve retornar 409, não criar lote aberto e reverter o saldo quando o estoque for esgotado concorrentemente', async () => {
+    const { id } = await createClosedFoodHelper({
+      nome: 'Iogurte Natural',
+      categoriaNome: 'Laticínios',
+      validadeOriginal: '2026-12-15',
+      quantidade: 4,
+    });
+
+    foodRepository.beforeSplit = () => {
+      const current = foodRepository.foods.get(id);
+      if (current) {
+        foodRepository.foods.set(id, { ...current, quantidade: 0 });
+      }
+    };
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/foods/${id}/open`,
+      headers: { cookie: sessionCookie },
+      payload: {
+        quantidade: 2,
+        dataAbertura: '2026-10-08',
+        prazoAberturaDias: 7,
+      },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({
+      code: 'INSUFFICIENT_STOCK',
+      message: 'Saldo insuficiente para registrar a abertura.',
+    });
     expect(foodRepository.foods.size).toBe(1);
     expect(foodRepository.foods.get(id)).toMatchObject({
       quantidade: 4,

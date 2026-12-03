@@ -15,17 +15,17 @@ const jwtPayloadSchema = z.object({
 export async function requireAuth(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
   try {
     await request.jwtVerify({ onlyCookie: true });
-
-    const parsed = jwtPayloadSchema.safeParse(request.user);
-    if (!parsed.success) {
-      throw new UnauthorizedError('Não autenticado.');
-    }
-
-    request.user = {
-      contaId: parsed.data.contaId,
-      email: parsed.data.email,
-    };
   } catch {
     throw new UnauthorizedError('Não autenticado.');
   }
+
+  const parsed = jwtPayloadSchema.safeParse(request.user);
+  if (!parsed.success) {
+    throw new UnauthorizedError('Não autenticado.');
+  }
+
+  request.user = {
+    contaId: parsed.data.contaId,
+    email: parsed.data.email,
+  };
 }

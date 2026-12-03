@@ -1,20 +1,16 @@
 import { z } from 'zod';
+import { INVALID_QUANTITY_MESSAGE, ISO_DATE_REGEX } from '../../shared/validation/constants.js';
 import { foodItemDtoSchema } from '../estoque/food.schema.js';
+import { MOTIVOS_DESCARTE, TIPOS_MOVIMENTACAO } from './domain/movement.types.js';
 
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-const INVALID_QUANTITY_MESSAGE = 'A quantidade deve ser um número inteiro igual ou superior a 1.';
-
-export const tipoMovimentacaoSchema = z.enum(['CONSUMO', 'DESCARTE'], {
+export const tipoMovimentacaoSchema = z.enum(TIPOS_MOVIMENTACAO, {
   required_error: 'O tipo da movimentação é obrigatório.',
   invalid_type_error: 'O tipo da movimentação deve ser CONSUMO ou DESCARTE.',
 });
 
-export const motivoDescarteSchema = z.enum(
-  ['VENCIMENTO', 'ESTRAGADO', 'EMBALAGEM_DANIFICADA', 'NAO_SERA_CONSUMIDO', 'OUTRO'],
-  {
-    invalid_type_error: 'O motivo de descarte informado é inválido.',
-  },
-);
+export const motivoDescarteSchema = z.enum(MOTIVOS_DESCARTE, {
+  invalid_type_error: 'O motivo de descarte informado é inválido.',
+});
 
 export const movementFoodIdParamsSchema = z.object({
   id: z.string().uuid('Identificador de alimento inválido.'),
@@ -27,7 +23,8 @@ export const registerMovementBodySchema = z.object({
       required_error: INVALID_QUANTITY_MESSAGE,
       invalid_type_error: INVALID_QUANTITY_MESSAGE,
     })
-    .int(INVALID_QUANTITY_MESSAGE),
+    .int(INVALID_QUANTITY_MESSAGE)
+    .min(1, INVALID_QUANTITY_MESSAGE),
   motivoDescarte: motivoDescarteSchema.optional().nullable(),
   descricaoOutro: z.string().trim().optional().nullable(),
 });
@@ -52,7 +49,5 @@ export const registerMovementResponseSchema = z.object({
   serverDate: z.string().regex(ISO_DATE_REGEX),
 });
 
-export type TipoMovimentacao = z.infer<typeof tipoMovimentacaoSchema>;
-export type MotivoDescarte = z.infer<typeof motivoDescarteSchema>;
 export type RegisterMovementInput = z.infer<typeof registerMovementBodySchema>;
 export type MovementItemDto = z.infer<typeof movementItemDtoSchema>;

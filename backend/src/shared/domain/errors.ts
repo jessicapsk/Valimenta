@@ -1,36 +1,34 @@
 export abstract class DomainError extends Error {
   public readonly code: string;
-  public readonly statusCode: number;
 
-  protected constructor(message: string, code: string, statusCode: number) {
+  protected constructor(message: string, code: string) {
     super(message);
     this.name = new.target.name;
     this.code = code;
-    this.statusCode = statusCode;
   }
 }
 
 export class BusinessRuleError extends DomainError {
-  constructor(message: string, code = 'BUSINESS_RULE_VIOLATION', statusCode = 422) {
-    super(message, code, statusCode);
+  constructor(message: string, code = 'BUSINESS_RULE_VIOLATION') {
+    super(message, code);
   }
 }
 
 export class ValidationDomainError extends DomainError {
   constructor(message: string, code = 'VALIDATION_ERROR') {
-    super(message, code, 400);
+    super(message, code);
   }
 }
 
 export class UnauthorizedError extends DomainError {
   constructor(message = 'Não autenticado.', code = 'UNAUTHORIZED') {
-    super(message, code, 401);
+    super(message, code);
   }
 }
 
 export class ResourceNotFoundError extends DomainError {
   constructor(message = 'Recurso não encontrado.', code = 'RESOURCE_NOT_FOUND') {
-    super(message, code, 404);
+    super(message, code);
   }
 }
 
@@ -39,12 +37,12 @@ export class MethodNotAllowedError extends DomainError {
     message = 'O histórico de movimentações é imutável e somente para leitura.',
     code = 'METHOD_NOT_ALLOWED',
   ) {
-    super(message, code, 405);
+    super(message, code);
   }
 }
 
 export class ConflictError extends DomainError {
   constructor(message: string, code = 'RESOURCE_CONFLICT') {
-    super(message, code, 409);
+    super(message, code);
   }
 }

@@ -4,7 +4,9 @@ import {
   obterDataReferenciaServidor as obterDataServidor,
   parsePureDateToUtcMs,
 } from '../../../shared/date/server-date.js';
-import { BusinessRuleError } from '../../../shared/domain/errors.js';
+import { ValidationDomainError } from '../../../shared/domain/errors.js';
+
+export const ALERTA_VENCIMENTO_DIAS = 3;
 
 export type EstadoAlimento = 'FECHADO' | 'ABERTO';
 
@@ -39,15 +41,14 @@ export class ValidadeCalculatorEngine {
 
   /**
    * Valida que a data de abertura não é posterior à data de referência do servidor (RN10, RN16).
-   * Lança `BusinessRuleError` (HTTP 422 / 400 conforme mapeamento de domínio) quando futura.
+   * Lança `ValidationDomainError` quando futura.
    */
   public validarDataAberturaNaoFutura(dataAbertura: string, dataReferencia: string): void {
     const diff = diffPureDays(dataAbertura, dataReferencia);
     if (diff > 0) {
-      throw new BusinessRuleError(
+      throw new ValidationDomainError(
         'A data de abertura não pode ser uma data futura.',
         'FUTURE_OPENING_DATE',
-        400,
       );
     }
   }
@@ -58,10 +59,9 @@ export class ValidadeCalculatorEngine {
    */
   public calcularDataLimitePosAbertura(dataAbertura: string, prazoDias: number): string {
     if (!Number.isInteger(prazoDias) || prazoDias < 1) {
-      throw new BusinessRuleError(
+      throw new ValidationDomainError(
         'O prazo após abertura deve ser um número inteiro igual ou superior a 1 dia.',
         'INVALID_OPENING_SHELF_LIFE',
-        400,
       );
     }
 
@@ -84,18 +84,16 @@ export class ValidadeCalculatorEngine {
     }
 
     if (!dataAbertura) {
-      throw new BusinessRuleError(
+      throw new ValidationDomainError(
         'A data de abertura é obrigatória para alimentos no estado Aberto.',
         'MISSING_OPENING_DATE',
-        400,
       );
     }
 
     if (prazoAberturaDias === undefined || prazoAberturaDias === null) {
-      throw new BusinessRuleError(
+      throw new ValidationDomainError(
         'O prazo após abertura é obrigatório para alimentos no estado Aberto.',
         'MISSING_OPENING_SHELF_LIFE',
-        400,
       );
     }
 
@@ -121,7 +119,7 @@ export class ValidadeCalculatorEngine {
   ): AvaliacaoValidadeResult {
     const diasRestantes = diffPureDays(dataLimiteEfetiva, dataReferencia);
 
-    if (diasRestantes > 3) {
+    if (diasRestantes > ALERTA_VENCIMENTO_DIAS) {
       return {
         situacao: 'NORMAL',
         diasRestantes,

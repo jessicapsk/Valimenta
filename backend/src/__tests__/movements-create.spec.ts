@@ -28,6 +28,7 @@ import type {
   UpdateOpeningDateParams,
 } from '../modules/estoque/food.repository.js';
 import { CATEGORIAS_FIXAS_CATALOGO } from '../shared/database/categories-catalog.js';
+import { ConflictError } from '../shared/domain/errors.js';
 
 class InMemoryAccountRepository implements IAccountRepository {
   private readonly accounts = new Map<string, AccountRecord>();
@@ -206,7 +207,7 @@ class InMemoryFoodRepository implements IFoodRepository {
     }
     const remainingClosedLot: FoodRecord = {
       ...existing,
-      quantidade: params.novaQuantidadeFechada,
+      quantidade: existing.quantidade - params.quantidadeAberta,
     };
     const openedLot: FoodRecord = {
       ...existing,
@@ -227,6 +228,7 @@ class TransactionalInMemoryMovementRepository implements IMovementRepository {
   private readonly foodRepo: InMemoryFoodRepository;
   public readonly movements = new Map<string, MovementRecord>();
   public simulateInsertFailure = false;
+  public beforeTransaction?: () => void;
 
   constructor(foodRepo: InMemoryFoodRepository) {
     this.foodRepo = foodRepo;
@@ -239,14 +241,20 @@ class TransactionalInMemoryMovementRepository implements IMovementRepository {
     const movementsSnapshot = new Map(this.movements);
 
     try {
+      this.beforeTransaction?.();
+
       const existingFood = this.foodRepo.foods.get(params.alimentoId);
       if (!existingFood || existingFood.contaId !== params.contaId) {
         throw new Error('Alimento não encontrado na transação.');
       }
 
+      if (existingFood.quantidade < params.quantidadeBaixa) {
+        throw new ConflictError('Saldo insuficiente para registrar a baixa.', 'INSUFFICIENT_STOCK');
+      }
+
       const updatedFood: FoodRecord = {
         ...existingFood,
-        quantidade: params.novaQuantidadeAlimento,
+        quantidade: existingFood.quantidade - params.quantidadeBaixa,
         atualizadoEm: new Date('2026-10-08T14:00:00.000Z'),
       };
       this.foodRepo.foods.set(updatedFood.id, updatedFood);
@@ -558,7 +566,7 @@ describe('POST /api/foods/:id/movements — US14 Registrar Consumo ou Descarte (
     }
   });
 
-  it('Cenário 5 (US14 / RI03): deve bloquear quantidade maior que a disponível (3 quando há 2), zero ou negativa com a mensagem da US14', async () => {
+  it('Cenário 5 (US14 / RI03): deve bloquear quantidade maior que a disponível (3 quando há 2) e rejeitar zero/negativa no schema', async () => {
     const { id } = await createFoodHelper({
       nome: 'Arroz Branco',
       categoriaNome: 'Grãos e Cereais',
@@ -566,7 +574,25 @@ describe('POST /api/foods/:id/movements — US14 Registrar Consumo ou Descarte (
       quantidade: 2,
     });
 
-    for (const invalidQty of [3, 0, -1]) {
+    // Maior que o disponível -> regra de negócio da US14 (INVALID_MOVEMENT_QUANTITY)
+    const exceedsAvailable = await app.inject({
+      method: 'POST',
+      url: `/api/foods/${id}/movements`,
+      headers: { cookie: sessionCookie },
+      payload: {
+        tipo: 'CONSUMO',
+        quantidade: 3,
+      },
+    });
+
+    expect(exceedsAvailable.statusCode).toBe(400);
+    expect(exceedsAvailable.json()).toEqual({
+      code: 'INVALID_MOVEMENT_QUANTITY',
+      message: 'A quantidade deve ser um número inteiro entre 1 e o total disponível (2).',
+    });
+
+    // Zero ou negativa -> rejeitado pelo schema Zod (RI03)
+    for (const invalidQty of [0, -1]) {
       const res = await app.inject({
         method: 'POST',
         url: `/api/foods/${id}/movements`,
@@ -578,9 +604,9 @@ describe('POST /api/foods/:id/movements — US14 Registrar Consumo ou Descarte (
       });
 
       expect(res.statusCode).toBe(400);
-      expect(res.json()).toEqual({
-        code: 'INVALID_MOVEMENT_QUANTITY',
-        message: 'A quantidade deve ser um número inteiro entre 1 e o total disponível (2).',
+      expect(res.json()).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        message: 'A quantidade deve ser um número inteiro igual ou superior a 1.',
       });
     }
 
@@ -643,5 +669,39 @@ describe('POST /api/foods/:id/movements — US14 Registrar Consumo ou Descarte (
     expect(failedTx.statusCode).toBe(500);
     expect(foodRepository.foods.get(id)?.quantidade).toBe(4);
     expect(movementRepository.movements.size).toBe(0);
+  });
+
+  it('Atomicidade Transacional (RNF05): deve retornar 409, não gravar movimentação e reverter o saldo quando o estoque for esgotado concorrentemente', async () => {
+    const { id } = await createFoodHelper({
+      nome: 'Iogurte Grego',
+      categoriaNome: 'Laticínios',
+      validadeOriginal: '2026-10-20',
+      quantidade: 4,
+    });
+
+    movementRepository.beforeTransaction = () => {
+      const current = foodRepository.foods.get(id);
+      if (current) {
+        foodRepository.foods.set(id, { ...current, quantidade: 0 });
+      }
+    };
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/foods/${id}/movements`,
+      headers: { cookie: sessionCookie },
+      payload: {
+        tipo: 'CONSUMO',
+        quantidade: 2,
+      },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({
+      code: 'INSUFFICIENT_STOCK',
+      message: 'Saldo insuficiente para registrar a baixa.',
+    });
+    expect(movementRepository.movements.size).toBe(0);
+    expect(foodRepository.foods.get(id)?.quantidade).toBe(4);
   });
 });
