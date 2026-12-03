@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PrismaFoodRepository } from '../food.repository.js';
+import { PrismaFoodRepository } from '../modules/estoque/food.repository.js';
 
 const { findManyMock } = vi.hoisted(() => ({ findManyMock: vi.fn() }));
 
-vi.mock('../../../shared/database/prisma.js', () => ({
+vi.mock('../shared/database/prisma.js', () => ({
   prisma: {
     alimento: {
       findMany: findManyMock,
