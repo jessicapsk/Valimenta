@@ -65,7 +65,9 @@ A arquitetura do Valimenta foi definida como um monólito modular em camadas, co
 
 A escolha se justifica pelo fato de que as regras de negócio mais críticas, como baixa de estoque com histórico imutável, divisão parcial de lote e isolamento lógico entre contas, exigem transações ACID. O uso de um único banco relacional resolve esse requisito de maneira mais direta e previsível do que uma arquitetura distribuída, que introduziria complexidade excessiva e risco operacional desproporcional.
 
-O sistema foi organizado em módulos funcionais: autenticação, estoque e validade, e baixas/análise. O módulo de validade é apoiado por um componente puro de domínio, o `ValidadeCalculatorEngine`, responsável por determinar a data limite efetiva e a situação de vencimento. Isso reduz acoplamento com frameworks e facilita a criação de testes determinísticos.
+O sistema foi organizado em módulos funcionais: autenticação, estoque e validade, e baixas. O módulo de validade é apoiado por um componente puro de domínio, o `ValidadeCalculatorEngine`, responsável por determinar a data limite efetiva e a situação de vencimento. Isso reduz acoplamento com frameworks e facilita a criação de testes determinísticos.
+
+> **Escopo implementado vs. planejado:** o protótipo entrega as 6 histórias Must Have. Análise de desperdício (`WasteAnalyticsService`/US16), recuperação de senha (US03), remoção de alimento (US09) e leitura completa do histórico (US15) estão em **[Planejado / Backlog V2]** ou parcialmente implementados. Consulte [`../user-stories.md`](../user-stories.md) para o status por história.
 
 Em síntese, a arquitetura atende ao escopo do projeto porque oferece uma base simples, segura e fácil de evoluir, sem comprometer desempenho, confiabilidade e organização do código para a entrega do MVP.
 

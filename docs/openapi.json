@@ -1,0 +1,2707 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Valimenta API",
+    "version": "1.0.0",
+    "description": "API REST do Valimenta — Sistema de Controle Doméstico de Validade de Alimentos.\n\n**Autenticação:** após `POST /api/auth/register` ou `POST /api/auth/login`, o servidor\ngrava um JWT em Cookie HttpOnly `valimenta_token` (escopo `/`, SameSite=Lax em dev; SameSite=None; Secure em produção). Os endpoints protegidos exigem esse cookie; `contaId` nunca é aceito\nno body, query ou params (RN17, RNF06).\n\n**Datas:** todas as datas de calendário usam o formato puro `YYYY-MM-DD`, sem fuso\nhorário. A data de referência é sempre a do servidor (RN01, RN10, RN16).\n\n**Erros:** respostas de erro seguem o formato `{ code, message, issues? }`."
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "valimenta_token",
+        "description": "JWT de sessão emitido no login, transportado no Cookie HttpOnly `valimenta_token`."
+      }
+    },
+    "schemas": {}
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Verificar status do serviço",
+        "tags": [
+          "Saúde"
+        ],
+        "description": "Retorna o status do serviço e a data de referência oficial do servidor (RN16), validando conectividade com o banco. Endpoint público.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ]
+                    },
+                    "serverDate": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "serverDate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "summary": "Criar conta",
+        "tags": [
+          "Autenticação"
+        ],
+        "description": "Cadastra uma nova conta (US01). Valida e normaliza o e-mail, exige senha com no mínimo 8 caracteres, persiste apenas o hash bcrypt e já emite o Cookie de sessão.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 8
+                  }
+                },
+                "required": [
+                  "email",
+                  "senha"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conta": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "email"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "conta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Fazer login",
+        "tags": [
+          "Autenticação"
+        ],
+        "description": "Autentica e-mail e senha (US02). Em sucesso, emite o JWT no Cookie HttpOnly. Credenciais inválidas retornam mensagem neutra (HTTP 401).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "email",
+                  "senha"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conta": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "email"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "conta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "summary": "Consultar conta autenticada",
+        "tags": [
+          "Autenticação"
+        ],
+        "description": "Retorna os dados públicos da conta da sessão ativa (US02). Requer Cookie de sessão válido.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "conta": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "email"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "conta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "Encerrar sessão",
+        "tags": [
+          "Autenticação"
+        ],
+        "description": "Revoga o Cookie de sessão do navegador (US04). É idempotente: pode ser chamado mesmo sem sessão ativa.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/categories": {
+      "get": {
+        "summary": "Listar categorias",
+        "tags": [
+          "Categorias"
+        ],
+        "description": "Retorna o catálogo de categorias de alimentos com o prazo padrão pós-abertura e a data oficial do servidor.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "nome": {
+                            "type": "string"
+                          },
+                          "prazoPadraoDias": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nome",
+                          "prazoPadraoDias"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "serverDate": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "categories",
+                    "serverDate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/foods": {
+      "get": {
+        "summary": "Listar alimentos ativos",
+        "tags": [
+          "Alimentos"
+        ],
+        "description": "Lista os alimentos ativos (quantidade >= 1) da conta autenticada, com filtros cumulativos por estado, categoria e busca textual parcial. Ordena pela menor data limite efetiva e classifica a situação de validade no servidor (RN04, RN06, RN11–RN13, RN16, RN17).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "TODOS",
+                "ABERTO",
+                "FECHADO"
+              ],
+              "default": "TODOS"
+            },
+            "in": "query",
+            "name": "estado",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "categoriaId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "foods": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "contaId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "nome": {
+                            "type": "string"
+                          },
+                          "categoria": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "nome": {
+                                "type": "string"
+                              },
+                              "prazoPadraoDias": {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "nome",
+                              "prazoPadraoDias"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "quantidade": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "estado": {
+                            "type": "string",
+                            "enum": [
+                              "FECHADO",
+                              "ABERTO"
+                            ]
+                          },
+                          "validadeOriginal": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          },
+                          "dataAbertura": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                            "nullable": true
+                          },
+                          "prazoAberturaDias": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "nullable": true
+                          },
+                          "dataLimiteEfetiva": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          },
+                          "situacao": {
+                            "type": "string",
+                            "enum": [
+                              "NORMAL",
+                              "PROXIMO_VENCIMENTO",
+                              "VENCE_HOJE",
+                              "VENCIDO"
+                            ]
+                          },
+                          "diasRestantes": {
+                            "type": "integer"
+                          },
+                          "emAlerta": {
+                            "type": "boolean"
+                          },
+                          "possuiMovimentacoes": {
+                            "type": "boolean"
+                          },
+                          "criadoEm": {
+                            "type": "string"
+                          },
+                          "atualizadoEm": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "contaId",
+                          "nome",
+                          "categoria",
+                          "quantidade",
+                          "estado",
+                          "validadeOriginal",
+                          "dataAbertura",
+                          "prazoAberturaDias",
+                          "dataLimiteEfetiva",
+                          "situacao",
+                          "diasRestantes",
+                          "emAlerta",
+                          "possuiMovimentacoes",
+                          "criadoEm",
+                          "atualizadoEm"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "serverDate": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "foods",
+                    "serverDate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Cadastrar alimento",
+        "tags": [
+          "Alimentos"
+        ],
+        "description": "Cadastra um lote de alimento (US05). Pode mesclar com lote ativo equivalente; exige confirmação explícita quando a data limite efetiva já está vencida (RN10, RN15, RN21).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "categoriaId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "validadeOriginal": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "quantidade": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 1
+                  },
+                  "estado": {
+                    "type": "string",
+                    "enum": [
+                      "FECHADO",
+                      "ABERTO"
+                    ],
+                    "default": "FECHADO"
+                  },
+                  "dataAbertura": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "nullable": true
+                  },
+                  "prazoAberturaDias": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "nullable": true
+                  },
+                  "confirmarVencido": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "nome",
+                  "categoriaId",
+                  "validadeOriginal"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "food": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "contaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "nome": {
+                          "type": "string"
+                        },
+                        "categoria": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "nome": {
+                              "type": "string"
+                            },
+                            "prazoPadraoDias": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "nome",
+                            "prazoPadraoDias"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "quantidade": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "estado": {
+                          "type": "string",
+                          "enum": [
+                            "FECHADO",
+                            "ABERTO"
+                          ]
+                        },
+                        "validadeOriginal": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "dataAbertura": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                          "nullable": true
+                        },
+                        "prazoAberturaDias": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "nullable": true
+                        },
+                        "dataLimiteEfetiva": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "situacao": {
+                          "type": "string",
+                          "enum": [
+                            "NORMAL",
+                            "PROXIMO_VENCIMENTO",
+                            "VENCE_HOJE",
+                            "VENCIDO"
+                          ]
+                        },
+                        "diasRestantes": {
+                          "type": "integer"
+                        },
+                        "emAlerta": {
+                          "type": "boolean"
+                        },
+                        "possuiMovimentacoes": {
+                          "type": "boolean"
+                        },
+                        "criadoEm": {
+                          "type": "string"
+                        },
+                        "atualizadoEm": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "contaId",
+                        "nome",
+                        "categoria",
+                        "quantidade",
+                        "estado",
+                        "validadeOriginal",
+                        "dataAbertura",
+                        "prazoAberturaDias",
+                        "dataLimiteEfetiva",
+                        "situacao",
+                        "diasRestantes",
+                        "emAlerta",
+                        "possuiMovimentacoes",
+                        "criadoEm",
+                        "atualizadoEm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "serverDate": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "food",
+                    "serverDate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/foods/{id}/open": {
+      "post": {
+        "summary": "Abrir lote de alimento",
+        "tags": [
+          "Alimentos"
+        ],
+        "description": "Registra a abertura total ou parcial de um lote fechado (US06). Em abertura parcial, divide o lote atomicamente. Bloqueia lote já aberto e data de abertura futura (RN02, RN05, RN08, RN10).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quantidade": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "dataAbertura": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "prazoAberturaDias": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "quantidade",
+                  "dataAbertura",
+                  "prazoAberturaDias"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "openedFood": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "contaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "nome": {
+                          "type": "string"
+                        },
+                        "categoria": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "nome": {
+                              "type": "string"
+                            },
+                            "prazoPadraoDias": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "nome",
+                            "prazoPadraoDias"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "quantidade": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "estado": {
+                          "type": "string",
+                          "enum": [
+                            "FECHADO",
+                            "ABERTO"
+                          ]
+                        },
+                        "validadeOriginal": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "dataAbertura": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                          "nullable": true
+                        },
+                        "prazoAberturaDias": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "nullable": true
+                        },
+                        "dataLimiteEfetiva": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "situacao": {
+                          "type": "string",
+                          "enum": [
+                            "NORMAL",
+                            "PROXIMO_VENCIMENTO",
+                            "VENCE_HOJE",
+                            "VENCIDO"
+                          ]
+                        },
+                        "diasRestantes": {
+                          "type": "integer"
+                        },
+                        "emAlerta": {
+                          "type": "boolean"
+                        },
+                        "possuiMovimentacoes": {
+                          "type": "boolean"
+                        },
+                        "criadoEm": {
+                          "type": "string"
+                        },
+                        "atualizadoEm": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "contaId",
+                        "nome",
+                        "categoria",
+                        "quantidade",
+                        "estado",
+                        "validadeOriginal",
+                        "dataAbertura",
+                        "prazoAberturaDias",
+                        "dataLimiteEfetiva",
+                        "situacao",
+                        "diasRestantes",
+                        "emAlerta",
+                        "possuiMovimentacoes",
+                        "criadoEm",
+                        "atualizadoEm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "remainingClosedFood": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "contaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "nome": {
+                          "type": "string"
+                        },
+                        "categoria": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "nome": {
+                              "type": "string"
+                            },
+                            "prazoPadraoDias": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "nome",
+                            "prazoPadraoDias"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "quantidade": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "estado": {
+                          "type": "string",
+                          "enum": [
+                            "FECHADO",
+                            "ABERTO"
+                          ]
+                        },
+                        "validadeOriginal": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "dataAbertura": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                          "nullable": true
+                        },
+                        "prazoAberturaDias": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "nullable": true
+                        },
+                        "dataLimiteEfetiva": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "situacao": {
+                          "type": "string",
+                          "enum": [
+                            "NORMAL",
+                            "PROXIMO_VENCIMENTO",
+                            "VENCE_HOJE",
+                            "VENCIDO"
+                          ]
+                        },
+                        "diasRestantes": {
+                          "type": "integer"
+                        },
+                        "emAlerta": {
+                          "type": "boolean"
+                        },
+                        "possuiMovimentacoes": {
+                          "type": "boolean"
+                        },
+                        "criadoEm": {
+                          "type": "string"
+                        },
+                        "atualizadoEm": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "contaId",
+                        "nome",
+                        "categoria",
+                        "quantidade",
+                        "estado",
+                        "validadeOriginal",
+                        "dataAbertura",
+                        "prazoAberturaDias",
+                        "dataLimiteEfetiva",
+                        "situacao",
+                        "diasRestantes",
+                        "emAlerta",
+                        "possuiMovimentacoes",
+                        "criadoEm",
+                        "atualizadoEm"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "serverDate": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "openedFood",
+                    "remainingClosedFood",
+                    "serverDate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/foods/{id}": {
+      "put": {
+        "summary": "Editar alimento",
+        "tags": [
+          "Alimentos"
+        ],
+        "description": "Edita um lote de alimento (US08). Proíbe reverter ABERTO para FECHADO e alterar quantidade quando existem movimentações; não altera snapshots passados (RN05, RN15, RN21).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "categoriaId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "validadeOriginal": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "quantidade": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "estado": {
+                    "type": "string",
+                    "enum": [
+                      "FECHADO",
+                      "ABERTO"
+                    ]
+                  },
+                  "dataAbertura": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "nullable": true
+                  },
+                  "prazoAberturaDias": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "nome",
+                  "categoriaId",
+                  "validadeOriginal",
+                  "quantidade",
+                  "estado"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "food": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "contaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "nome": {
+                          "type": "string"
+                        },
+                        "categoria": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "nome": {
+                              "type": "string"
+                            },
+                            "prazoPadraoDias": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "nome",
+                            "prazoPadraoDias"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "quantidade": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "estado": {
+                          "type": "string",
+                          "enum": [
+                            "FECHADO",
+                            "ABERTO"
+                          ]
+                        },
+                        "validadeOriginal": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "dataAbertura": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                          "nullable": true
+                        },
+                        "prazoAberturaDias": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "nullable": true
+                        },
+                        "dataLimiteEfetiva": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "situacao": {
+                          "type": "string",
+                          "enum": [
+                            "NORMAL",
+                            "PROXIMO_VENCIMENTO",
+                            "VENCE_HOJE",
+                            "VENCIDO"
+                          ]
+                        },
+                        "diasRestantes": {
+                          "type": "integer"
+                        },
+                        "emAlerta": {
+                          "type": "boolean"
+                        },
+                        "possuiMovimentacoes": {
+                          "type": "boolean"
+                        },
+                        "criadoEm": {
+                          "type": "string"
+                        },
+                        "atualizadoEm": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "contaId",
+                        "nome",
+                        "categoria",
+                        "quantidade",
+                        "estado",
+                        "validadeOriginal",
+                        "dataAbertura",
+                        "prazoAberturaDias",
+                        "dataLimiteEfetiva",
+                        "situacao",
+                        "diasRestantes",
+                        "emAlerta",
+                        "possuiMovimentacoes",
+                        "criadoEm",
+                        "atualizadoEm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "serverDate": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "food",
+                    "serverDate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/foods/{id}/opening-date": {
+      "patch": {
+        "summary": "Corrigir data de abertura",
+        "tags": [
+          "Alimentos"
+        ],
+        "description": "Corrige a data de abertura de um alimento já aberto e recalcula a data limite efetiva (US07). Rejeita alimento fechado e data futura (RN02, RN10).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dataAbertura": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  }
+                },
+                "required": [
+                  "dataAbertura"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "food": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "contaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "nome": {
+                          "type": "string"
+                        },
+                        "categoria": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "nome": {
+                              "type": "string"
+                            },
+                            "prazoPadraoDias": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "nome",
+                            "prazoPadraoDias"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "quantidade": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "estado": {
+                          "type": "string",
+                          "enum": [
+                            "FECHADO",
+                            "ABERTO"
+                          ]
+                        },
+                        "validadeOriginal": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "dataAbertura": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                          "nullable": true
+                        },
+                        "prazoAberturaDias": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "nullable": true
+                        },
+                        "dataLimiteEfetiva": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "situacao": {
+                          "type": "string",
+                          "enum": [
+                            "NORMAL",
+                            "PROXIMO_VENCIMENTO",
+                            "VENCE_HOJE",
+                            "VENCIDO"
+                          ]
+                        },
+                        "diasRestantes": {
+                          "type": "integer"
+                        },
+                        "emAlerta": {
+                          "type": "boolean"
+                        },
+                        "possuiMovimentacoes": {
+                          "type": "boolean"
+                        },
+                        "criadoEm": {
+                          "type": "string"
+                        },
+                        "atualizadoEm": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "contaId",
+                        "nome",
+                        "categoria",
+                        "quantidade",
+                        "estado",
+                        "validadeOriginal",
+                        "dataAbertura",
+                        "prazoAberturaDias",
+                        "dataLimiteEfetiva",
+                        "situacao",
+                        "diasRestantes",
+                        "emAlerta",
+                        "possuiMovimentacoes",
+                        "criadoEm",
+                        "atualizadoEm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "serverDate": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "food",
+                    "serverDate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/foods/{id}/movements": {
+      "post": {
+        "summary": "Registrar baixa de alimento",
+        "tags": [
+          "Movimentações"
+        ],
+        "description": "Registra uma baixa por CONSUMO ou DESCARTE (US14). Decrementa o saldo e grava a movimentação imutável com snapshots de nome e categoria na mesma transação (RN09, RN20, RN21, RNF05).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "CONSUMO",
+                      "DESCARTE"
+                    ]
+                  },
+                  "quantidade": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "motivoDescarte": {
+                    "type": "string",
+                    "enum": [
+                      "VENCIMENTO",
+                      "ESTRAGADO",
+                      "EMBALAGEM_DANIFICADA",
+                      "NAO_SERA_CONSUMIDO",
+                      "OUTRO"
+                    ],
+                    "nullable": true
+                  },
+                  "descricaoOutro": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "tipo",
+                  "quantidade"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "movement": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "contaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "alimentoId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true
+                        },
+                        "tipo": {
+                          "type": "string",
+                          "enum": [
+                            "CONSUMO",
+                            "DESCARTE"
+                          ]
+                        },
+                        "quantidade": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "dataHora": {
+                          "type": "string"
+                        },
+                        "motivoDescarte": {
+                          "type": "string",
+                          "enum": [
+                            "VENCIMENTO",
+                            "ESTRAGADO",
+                            "EMBALAGEM_DANIFICADA",
+                            "NAO_SERA_CONSUMIDO",
+                            "OUTRO"
+                          ],
+                          "nullable": true
+                        },
+                        "descricaoOutro": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "nomeSnapshot": {
+                          "type": "string"
+                        },
+                        "categoriaSnapshot": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "contaId",
+                        "alimentoId",
+                        "tipo",
+                        "quantidade",
+                        "dataHora",
+                        "motivoDescarte",
+                        "descricaoOutro",
+                        "nomeSnapshot",
+                        "categoriaSnapshot"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "updatedFood": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "contaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "nome": {
+                          "type": "string"
+                        },
+                        "categoria": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "nome": {
+                              "type": "string"
+                            },
+                            "prazoPadraoDias": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "nome",
+                            "prazoPadraoDias"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "quantidade": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "estado": {
+                          "type": "string",
+                          "enum": [
+                            "FECHADO",
+                            "ABERTO"
+                          ]
+                        },
+                        "validadeOriginal": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "dataAbertura": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                          "nullable": true
+                        },
+                        "prazoAberturaDias": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "nullable": true
+                        },
+                        "dataLimiteEfetiva": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "situacao": {
+                          "type": "string",
+                          "enum": [
+                            "NORMAL",
+                            "PROXIMO_VENCIMENTO",
+                            "VENCE_HOJE",
+                            "VENCIDO"
+                          ]
+                        },
+                        "diasRestantes": {
+                          "type": "integer"
+                        },
+                        "emAlerta": {
+                          "type": "boolean"
+                        },
+                        "possuiMovimentacoes": {
+                          "type": "boolean"
+                        },
+                        "criadoEm": {
+                          "type": "string"
+                        },
+                        "atualizadoEm": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "contaId",
+                        "nome",
+                        "categoria",
+                        "quantidade",
+                        "estado",
+                        "validadeOriginal",
+                        "dataAbertura",
+                        "prazoAberturaDias",
+                        "dataLimiteEfetiva",
+                        "situacao",
+                        "diasRestantes",
+                        "emAlerta",
+                        "possuiMovimentacoes",
+                        "criadoEm",
+                        "atualizadoEm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "isDepleted": {
+                      "type": "boolean"
+                    },
+                    "serverDate": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    }
+                  },
+                  "required": [
+                    "movement",
+                    "updatedFood",
+                    "isDepleted",
+                    "serverDate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/movements/{id}": {
+      "put": {
+        "summary": "Método não permitido no histórico",
+        "tags": [
+          "Movimentações"
+        ],
+        "description": "O histórico de movimentações é estritamente imutável e somente leitura (RN20, US15): PUT, PATCH e DELETE retornam HTTP 405.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Método não permitido no histórico",
+        "tags": [
+          "Movimentações"
+        ],
+        "description": "O histórico de movimentações é estritamente imutável e somente leitura (RN20, US15): PUT, PATCH e DELETE retornam HTTP 405.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Método não permitido no histórico",
+        "tags": [
+          "Movimentações"
+        ],
+        "description": "O histórico de movimentações é estritamente imutável e somente leitura (RN20, US15): PUT, PATCH e DELETE retornam HTTP 405.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3333",
+      "description": "Desenvolvimento local"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Saúde",
+      "description": "Verificação de disponibilidade do serviço."
+    },
+    {
+      "name": "Autenticação",
+      "description": "Cadastro, login, consulta da sessão e logout (US01, US02, US04)."
+    },
+    {
+      "name": "Categorias",
+      "description": "Catálogo de categorias de alimentos."
+    },
+    {
+      "name": "Alimentos",
+      "description": "Cadastro, consulta, edição e abertura de lotes de alimentos (US05–US08)."
+    },
+    {
+      "name": "Movimentações",
+      "description": "Baixas por consumo/descarte e histórico imutável (US14, US15)."
+    }
+  ]
+}
