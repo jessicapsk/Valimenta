@@ -29,6 +29,7 @@ import { PrismaFoodRepository, type IFoodRepository } from './modules/estoque/fo
 import { FoodService } from './modules/estoque/food.service.js';
 import { globalErrorHandler } from './shared/http/error-handler.js';
 import { healthRoutes } from './shared/http/health.controller.js';
+import { HealthService } from './shared/http/health.service.js';
 import { openApiDocument } from './shared/http/openapi.js';
 
 export interface BuildAppOptions {
@@ -36,6 +37,7 @@ export interface BuildAppOptions {
   accountRepository?: IAccountRepository;
   foodRepository?: IFoodRepository;
   movementRepository?: IMovementRepository;
+  healthService?: HealthService;
   serverDateProvider?: () => string;
 }
 
@@ -48,6 +50,7 @@ export async function buildApp(
       'accountRepository' in options ||
       'foodRepository' in options ||
       'movementRepository' in options ||
+      'healthService' in options ||
       'serverDateProvider' in options);
   const customEnv = isOptionsObject ? options.env : options;
   const env = { ...parseEnv(), ...customEnv };
@@ -100,7 +103,9 @@ export async function buildApp(
     serverDateProvider,
   );
 
-  await app.register(healthRoutes);
+  await app.register(healthRoutes, {
+    healthService: isOptionsObject ? options.healthService : undefined,
+  });
   await app.register(authRoutes, { authService, sessionManager });
   await app.register(foodRoutes, { foodService });
   await app.register(movementRoutes, { movementService });

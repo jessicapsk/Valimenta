@@ -7,6 +7,7 @@ import {
   DomainError,
   MethodNotAllowedError,
   ResourceNotFoundError,
+  ServiceUnavailableError,
   UnauthorizedError,
   ValidationDomainError,
 } from '../domain/errors.js';
@@ -29,6 +30,9 @@ function resolveDomainStatusCode(error: DomainError): number | null {
   }
   if (error instanceof BusinessRuleError) {
     return 422;
+  }
+  if (error instanceof ServiceUnavailableError) {
+    return 503;
   }
   return null;
 }
